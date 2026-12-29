@@ -81,11 +81,12 @@ SITE.tiers.forEach(([k, name, list]) => { const d = el("div", "tier"), b = el("b
   }
   const snap = SITE.snapshot; calendar(snap.contributions); repos(snap.repos); $("gRepos").textContent = snap.user.public_repos;
   const get = u => fetch(u).then(r => { if (!r.ok) throw r.status; return r.json(); }), api = "https://api.github.com/users/" + SITE.github;
-  Promise.allSettled([
+  const refresh = () => Promise.allSettled([
     get(`https://raw.githubusercontent.com/${SITE.github}/${SITE.github}/main/data/contributions.json`).then(d => { if (!/^\d{4}-\d\d-\d\d$/.test(d.asOf)) throw 0; calendar(d); }),
     get(api).then(u => { $("gRepos").textContent = Number(u.public_repos) || snap.user.public_repos; }),
     get(api + "/repos?sort=pushed&per_page=100").then(l => repos(l.filter(r => !r.fork).map(r => [r.name, r.language, r.stargazers_count, r.description]))),
-  ]).then(r => { if (r.every(x => x.status === "fulfilled")) $("fresh").textContent = "Not typed in by hand. These numbers come live from GitHub each time you open the page."; });
+  ]).then(r => { if (r.every(x => x.status === "fulfilled")) $("fresh").textContent = "Nothing here is typed in. My repos refresh from GitHub every 10 minutes, so this is what I'm really building."; });
+  refresh(); setInterval(() => { if (!document.hidden) refresh(); }, 6e5);
 }
 
 /* ---------- project ring ---------- */
@@ -202,7 +203,7 @@ qa("dialog").forEach(d => d.addEventListener("click", e => { if (e.target === d)
 
 /* ---------- jump menu ---------- */
 {
-  const secs = [["Top", "home"], ["How I got here", "story"], ["Skills", "skills"], ["GitHub activity", "github"], ["Projects", "projects"], ["Research", "research"], ["Ask Shouvik", "ask"], ["Playground: hit the drum", "lab"], ["Contact", "contact"]];
+  const secs = [["Top", "home"], ["How I got here", "story"], ["Skills", "skills"], ["Live code activity", "github"], ["Projects", "projects"], ["Research", "research"], ["Ask Shouvik", "ask"], ["Playground: hit the drum", "lab"], ["Contact", "contact"]];
   const items = [...secs.map(([n, id]) => ({ n, k: "Chapter", run: () => $(id).scrollIntoView({ behavior: smooth }) })), ...PR.map((p, i) => ({ n: p.name, k: "Project", run: () => openProject(i) }))];
   let shown = [], cur = 0; const pick = i => { $("jump").close(); shown[i]?.run(); };
   const mark = () => [...$("jlist").children].forEach((li, i) => { li.classList.toggle("on", i === cur); if (i === cur) li.scrollIntoView({ block: "nearest" }); });
