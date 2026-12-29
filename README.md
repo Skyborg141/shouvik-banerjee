@@ -15,8 +15,8 @@ There is no build step. Open `index.html` in a browser, or serve the folder with
 | `data.js` | Projects, skill planets, scrolling banner and the "Ask Shouvik" answers |
 | `index.html` | Intro, story, research and contact text |
 | `style.css` | Colours (at the top) and layout |
-| `main.js` | The 3D knot, skill orbit, project ring, GitHub data, drum and chat |
+| `main.js` | The 3D knot, skill orbit, moving project ring, dock, glass, GitHub data, drum and chat |
 | `globe.js` | The land outline for the globe |
 | `img/` | Portrait and project screenshots |
 
-Built with plain HTML, CSS, JavaScript and WebGL.
+Built with plain HTML, CSS, JavaScript and WebGL. Dock and theme icons are from [Lucide](https://lucide.dev) (ISC licence).

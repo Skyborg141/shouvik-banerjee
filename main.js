@@ -54,7 +54,17 @@ const isLight = () => document.documentElement.dataset.mode === "light";
 }
 
 /* ---------- theme ---------- */
-$("mode").onclick = () => { const m = isLight() ? "dark" : "light"; document.documentElement.dataset.mode = m; try { localStorage.setItem("theme", m); } catch {} dispatchEvent(new Event("modechange")); };
+{
+  let busy = false; const root = document.documentElement;
+  const swap = to => { root.dataset.mode = to; try { localStorage.setItem("theme", to); } catch {} dispatchEvent(new Event("modechange")); };
+  /* a panel sweeps across, the colours change while the page is covered, then it fades */
+  $("mode").onclick = () => {
+    if (busy) return; const to = isLight() ? "dark" : "light"; if (still) return swap(to);
+    busy = true; const p = el("div", "sweep " + to, to === "light" ? "Lights on" : "Lights off"); p.ariaHidden = "true"; document.body.append(p);
+    const from = to === "light" ? "inset(0 100% 0 0)" : "inset(0 0 0 100%)", ease = "cubic-bezier(.76,0,.24,1)", done = () => { p.remove(); busy = false; };
+    p.animate([{ clipPath: from }, { clipPath: "inset(0)" }], { duration: 340, easing: ease, fill: "forwards" }).finished.then(() => { swap(to); return new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))); }).then(() => p.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 380, easing: "ease-out", fill: "forwards" }).finished).then(done, done);
+  };
+}
 
 /* ---------- headings and banner ---------- */
 qa("h2").forEach(h => { if (h.closest("dialog")) return; const t = h.textContent.split(" "); h.setAttribute("aria-label", h.textContent); h.replaceChildren(...t.map((w, i) => { const s = el("span", "", w + (i < t.length - 1 ? " " : "")); s.style.setProperty("--i", i); s.ariaHidden = "true"; return s; })); });
@@ -189,7 +199,7 @@ if (!still) { document.documentElement.classList.add("js"); const seen = new Int
     $("gYear").textContent = sum + " contributions"; $("hYear").textContent = sum; $("gStreak").textContent = best + (best === 1 ? " day" : " days"); $("gBest").textContent = top;
   }
   function repos(list) {
-    $("repos").replaceChildren(...list.filter(r => r[0] !== SITE.github).slice(0, 6).map(([n, lang, , desc]) => { const a = el("a"); a.href = `https://github.com/${SITE.github}/${n}`; a.append(el("b", "", n)); const text = SITE.repoNotes[n] || desc; if (text) a.append(el("p", "", text)); if (lang) { const sm = el("small"), i = el("i"); i.style.setProperty("--c", colour[lang] || "#8b95a1"); sm.append(i, lang); a.append(sm); } return a; }));
+    $("repos").replaceChildren(...list.filter(r => r[0] !== SITE.github).slice(0, 6).map(([n, lang, , desc]) => { const a = el("a", "glass"); a.href = `https://github.com/${SITE.github}/${n}`; a.append(el("b", "", n)); const text = SITE.repoNotes[n] || desc; if (text) a.append(el("p", "", text)); if (lang) { const sm = el("small"), i = el("i"); i.style.setProperty("--c", colour[lang] || "#8b95a1"); sm.append(i, lang); a.append(sm); } return a; }));
     const c = {}; let all = 0; list.forEach(([, l]) => { if (l) { c[l] = (c[l] || 0) + 1; all++; } });
     $("langs").replaceChildren(...Object.entries(c).sort((a, b) => b[1] - a[1]).slice(0, 6).map(([l, n]) => { const d = el("div"), p = el("p"), t = el("span"), i = el("i"), pc = Math.round(n / all * 100) + "%"; p.append(el("span", "", l), el("b", "", pc)); p.firstChild.style.cssText = "all:unset"; p.lastChild.style.fontWeight = 400; i.style.cssText = `width:${pc}`; i.style.setProperty("--c", colour[l] || "#8b95a1"); t.append(i); d.append(p, t); return d; }));
   }
@@ -204,39 +214,54 @@ if (!still) { document.documentElement.classList.add("js"); const seen = new Int
 }
 
 /* ---------- project ring ---------- */
-const PR = SITE.projects, ring = $("ring"), N0 = PR.length; let at = 0, goal = 0, moved = false;
+const PR = SITE.projects, ring = $("ring"), N0 = PR.length; let at = 0, goal = null, moved = false;
 const codeURL = p => `https://github.com/${SITE.github}/${p.repo}`, wrap = d => ((d + N0 / 2) % N0 + N0) % N0 - N0 / 2;
 const cards = PR.map((p, i) => {
-  const c = el("article", "pc"), t = el("p", "tag", p.kind), dl = el("dl"), ul = el("ul", "chips"), ln = el("p", "lnk"), more = el("button", "go", "DETAILS →");
+  const c = el("article", "pc glass"), t = el("p", "tag", p.kind), dl = el("dl"), ul = el("ul", "chips"), ln = el("p", "lnk"), more = el("button", "go", "DETAILS →");
   t.append(el("span", "", "→")); p.metrics.forEach(([v, l]) => { const d = el("div"); d.append(el("dd", "", v), el("dt", "", l)); dl.append(d); }); p.tags.forEach(x => ul.append(el("li", "", x)));
   more.type = "button"; more.onclick = e => { e.stopPropagation(); if (!moved) openProject(i); }; ln.append(more);
   const a = el("a", "", p.demo ? "LIVE SITE ↗" : "CODE ↗"); a.href = p.demo || codeURL(p); a.draggable = false; a.onclick = e => { e.stopPropagation(); if (moved) e.preventDefault(); }; ln.append(a);
   c.append(t, el("h3", "", p.name), el("p", "d", p.line), dl, ul, ln);
-  c.onclick = () => { if (moved) return; Math.abs(wrap(i - goal)) < .5 ? openProject(i) : spin(wrap(i - goal)); };
+  const veil = el("i", "veil"); c.append(veil); c.veil = veil; c.onclick = () => { if (!moved) openProject(i); };
   ring.append(c); return c;
 });
+/* every card rides one flat ellipse: nearer the front means larger, higher and brighter */
 function pose() {
-  const rad = Math.min(440, ring.clientWidth * .42), mid = ((Math.round(at) % N0) + N0) % N0;
+  const W = ring.clientWidth, rad = W < 700 ? W * .5 : Math.min(442, W * .4), mid = ((Math.round(at) % N0) + N0) % N0;
   cards.forEach((c, i) => {
-    const d = wrap(i - at), a = Math.abs(d), th = d * .62, show = a < 2.7;
-    c.style.visibility = show ? "visible" : "hidden"; if (!show) return;
-    c.style.transform = `translateX(${Math.sin(Math.max(-1.5, Math.min(1.5, th))) * rad}px) translateZ(${(Math.cos(th) - 1) * 300}px) rotateY(${-Math.max(-2, Math.min(2, d)) * 9}deg)`;
-    c.style.opacity = a < 1 ? 1 - a * .22 : Math.max(0, .78 - (a - 1) * .46); c.style.zIndex = 20 - Math.round(a * 4); c.classList.toggle("mid", i === mid && a < .5); c.inert = i !== mid && a > .5 ? true : false; if (c.inert) c.style.pointerEvents = "none";
-    else c.style.pointerEvents = "";
+    const a = wrap(i - at) / N0 * Math.PI * 2, z = Math.cos(a), front = i === mid;
+    c.x = Math.sin(a) * rad; c.k = .79 + .21 * z;
+    c.style.transform = `translate3d(${c.x.toFixed(1)}px,${(28 - 37 * z).toFixed(1)}px,0) scale(${c.k.toFixed(3)})`;
+    c.style.zIndex = 20 + Math.round(z * 18); c.veil.style.opacity = ((1 - z) * .42).toFixed(3);
+    if (c.front !== front) { c.front = front; c.classList.toggle("mid", front); c.inert = !front; }
   });
   const label = `${String(mid + 1).padStart(2, "0")} / ${String(N0).padStart(2, "0")} · ${PR[mid].name}`; if ($("count").textContent !== label) $("count").textContent = label;
 }
-let raf = 0; const glide = () => { const d = goal - at; if (Math.abs(d) < .002 || still) { at = goal; pose(); raf = 0; return; } at += d * .13; pose(); raf = requestAnimationFrame(glide); };
-const spin = n => { goal = Math.round(goal + n); if (!raf) raf = requestAnimationFrame(glide); };
-$("prev").onclick = () => spin(-1); $("next").onclick = () => spin(1);
-ring.onkeydown = e => { const s = { ArrowLeft: -1, ArrowRight: 1 }[e.key]; if (s) { e.preventDefault(); spin(s); } else if (e.key === "Enter" && e.target === ring) openProject(((goal % N0) + N0) % N0); };
-{ let x0 = null, a0 = 0, last = 0, v = 0;
-  ring.addEventListener("pointerdown", e => { if (e.button) return; x0 = last = e.clientX; a0 = at; v = 0; moved = false; });
-  addEventListener("pointermove", e => { if (x0 == null) return; const d = e.clientX - x0; if (Math.abs(d) > 6) { moved = true; ring.classList.add("drag"); } if (moved) { v = e.clientX - last; last = e.clientX; at = goal = a0 - d / 250; pose(); } });
-  const up = e => { if (x0 == null) return; const hit = !moved && e.type === "pointerup" && e.target === ring ? e.clientX - ring.getBoundingClientRect().left - ring.clientWidth / 2 : 0; x0 = null; ring.classList.remove("drag"); if (moved) { goal = Math.round(at - v / 40); if (!raf) raf = requestAnimationFrame(glide); setTimeout(() => moved = false, 60); } else if (Math.abs(hit) > 150) spin(Math.sign(hit)); };
+{
+  const CRUISE = .1; /* cards per second, so one turn takes about a minute and a half */
+  let v = CRUISE, last = 0, rest = 0, x0 = null, a0 = 0, px = 0, pt = 0, calm = false;
+  const step = t => {
+    const dt = Math.min(.05, Math.max(0, (t - last) / 1000)); last = t;
+    if (x0 != null) return;
+    if (goal != null) { at += (goal - at) * (1 - Math.exp(-dt * 8)); if (Math.abs(goal - at) < .002) { at = goal; goal = null; v = 0; rest = t + 2600; } }
+    else if (t > rest) { const want = calm || ring.querySelector(".mid:hover") || document.querySelector("dialog[open]") ? 0 : CRUISE; v += (want - v) * (1 - Math.exp(-dt * 3)); at += v * dt; }
+    else return;
+    pose();
+  };
+  const spin = n => { goal = Math.round((goal ?? at) + n); $("count").ariaLive = "polite"; if (still) { at = goal; goal = null; pose(); } };
+  $("prev").onclick = () => spin(-1); $("next").onclick = () => spin(1);
+  ring.onkeydown = e => { const s = { ArrowLeft: -1, ArrowRight: 1 }[e.key]; if (s) { e.preventDefault(); spin(s); } else if (e.key === "Enter" && e.target === ring) openProject(((Math.round(at) % N0) + N0) % N0); };
+  /* it waits while you read the front card, or while the keyboard is on it */
+  ring.addEventListener("focusin", e => calm = e.target !== ring && e.target.matches(":focus-visible")); ring.addEventListener("focusout", () => calm = false);
+  ring.addEventListener("pointerdown", e => { if (e.button) return; x0 = px = e.clientX; pt = e.timeStamp; a0 = at; v = 0; moved = false; goal = null; $("count").ariaLive = "off"; });
+  addEventListener("pointermove", e => { if (x0 == null) return; const d = e.clientX - x0; if (Math.abs(d) > 6) { moved = true; ring.classList.add("drag"); } if (moved) { const dt = Math.max(1, e.timeStamp - pt); v = v * .6 - (e.clientX - px) / 250 / dt * 400; px = e.clientX; pt = e.timeStamp; at = a0 - d / 250; pose(); } });
+  const up = e => { if (x0 == null) return; x0 = null; ring.classList.remove("drag");
+    if (moved) { rest = 0; v = Math.max(-7, Math.min(7, e.timeStamp - pt > 90 ? 0 : v)); if (still) { at = Math.round(at); pose(); } setTimeout(() => moved = false, 60); return; }
+    /* a click on a card at the side brings it to the front */
+    if (e.type === "pointerup" && e.target === ring) { const x = e.clientX - ring.getBoundingClientRect().left - ring.clientWidth / 2, hit = cards.filter(c => Math.abs(x - c.x) < c.offsetWidth * c.k / 2).sort((a, b) => b.k - a.k)[0]; if (hit) { spin(wrap(cards.indexOf(hit) - at)); } } };
   addEventListener("pointerup", up); addEventListener("pointercancel", up);
+  new ResizeObserver(pose).observe(ring); pose(); if (!still) whileVisible(ring, step);
 }
-new ResizeObserver(pose).observe(ring); pose();
 function openProject(i) {
   const p = PR[i]; $("dImg").src = `img/${p.img}.jpg`; $("dImg").alt = `Screenshot of ${p.name}`; $("dKind").textContent = p.kind; $("dName").textContent = p.name; $("dAbout").textContent = p.about; $("dStack").textContent = p.stack; $("dNote").textContent = p.note;
   $("dPoints").replaceChildren(...p.points.map(t => el("li", "", t)));
@@ -317,7 +342,7 @@ qa("dialog").forEach(d => d.addEventListener("click", e => { if (e.target === d)
 
 /* ---------- jump menu ---------- */
 {
-  const secs = [["Top", "home"], ["How I got here", "story"], ["Skills", "skills"], ["Live code activity", "github"], ["Projects", "projects"], ["Research", "research"], ["Ask Shouvik", "ask"], ["Playground: hit the drum", "lab"], ["Contact", "contact"]];
+  const secs = [["Top", "home"], ["Origin story", "story"], ["Power levels: skills", "skills"], ["Live code activity", "github"], ["The arsenal: projects", "projects"], ["In the lab: research", "research"], ["Ask Shouvik", "ask"], ["Side quest: hit the drum", "lab"], ["Contact", "contact"]];
   const items = [...secs.map(([n, id]) => ({ n, k: "Chapter", run: () => $(id).scrollIntoView({ behavior: smooth }) })), ...PR.map((p, i) => ({ n: p.name, k: "Project", run: () => openProject(i) }))];
   let shown = [], cur = 0; const pick = i => { $("jump").close(); shown[i]?.run(); };
   const mark = () => [...$("jlist").children].forEach((li, i) => { li.classList.toggle("on", i === cur); if (i === cur) li.scrollIntoView({ block: "nearest" }); });
@@ -328,11 +353,29 @@ qa("dialog").forEach(d => d.addEventListener("click", e => { if (e.target === d)
   addEventListener("keydown", e => { if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") { e.preventDefault(); open(); } });
 }
 
-/* ---------- header and dock ---------- */
+/* ---------- header, dock and glass ---------- */
+qa(".box, .three article, .term, .chat").forEach(e => e.classList.add("glass"));
 {
   const bar = document.querySelector(".top"), dock = document.querySelector(".dock"), links = [...dock.children], secs = links.map(a => document.querySelector(a.getAttribute("href")));
   const spot = () => { bar.classList.toggle("on", scrollY > 40); let n = 0; secs.forEach((s, i) => { if (s.getBoundingClientRect().top < innerHeight * .45) n = i; }); if (innerHeight + scrollY > document.documentElement.scrollHeight - 60) n = secs.length - 1; links.forEach((a, i) => { a.classList.toggle("on", i === n); i === n ? a.setAttribute("aria-current", "true") : a.removeAttribute("aria-current"); }); };
   addEventListener("scroll", spot, { passive: true }); spot();
-  if (!still && matchMedia("(hover: hover)").matches) { dock.onpointermove = e => links.forEach(a => { const r = a.getBoundingClientRect(), d = Math.abs(e.clientX - (r.left + r.width / 2)); a.style.transform = `scale(${1 + Math.max(0, 1 - d / 110) * .34})`; }); dock.onpointerleave = () => links.forEach(a => a.style.transform = ""); }
+  if (!still && matchMedia("(hover: hover)").matches) {
+    /* each button swells towards the cursor on a spring and pushes its neighbours along */
+    const size = links.map(() => 40), vel = links.map(() => 0); let mouse = null, id = 0;
+    const swell = () => {
+      let busy = false; const mids = links.map(a => { const r = a.getBoundingClientRect(); return r.left + r.width / 2; });
+      links.forEach((a, i) => { const want = mouse == null ? 40 : 40 + 26 * Math.max(0, 1 - Math.abs(mouse - mids[i]) / 150); vel[i] = (vel[i] + (want - size[i]) * .16) * .68; size[i] += vel[i]; if (Math.abs(vel[i]) > .02 || Math.abs(want - size[i]) > .05) busy = true; else size[i] = want; a.style.width = a.style.height = size[i].toFixed(2) + "px"; });
+      id = busy ? requestAnimationFrame(swell) : 0;
+    };
+    const wake = () => { if (!id) id = requestAnimationFrame(swell); };
+    dock.onpointermove = e => { mouse = e.clientX; wake(); }; dock.onpointerleave = () => { mouse = null; wake(); };
+    /* light that follows the cursor across the glass panels, and a soft glow behind it */
+    const glow = $("follow"); let gx = 0, gy = 0, tx = 0, ty = 0, gid = 0;
+    const drift = () => { gx += (tx - gx) * .14; gy += (ty - gy) * .14; glow.style.transform = `translate3d(${gx.toFixed(1)}px,${gy.toFixed(1)}px,0)`; gid = Math.hypot(tx - gx, ty - gy) > .4 ? requestAnimationFrame(drift) : 0; };
+    addEventListener("pointermove", e => {
+      if (e.pointerType !== "mouse") return; tx = e.clientX; ty = e.clientY; if (!glow.classList.contains("on")) { gx = tx; gy = ty; glow.classList.add("on"); } if (!gid) gid = requestAnimationFrame(drift);
+      const g = e.target.closest?.(".glass"); if (g) { const r = g.getBoundingClientRect(), k = r.width / (g.offsetWidth || r.width); g.style.setProperty("--mx", (e.clientX - r.left) / k + "px"); g.style.setProperty("--my", (e.clientY - r.top) / k + "px"); }
+    }, { passive: true });
+  }
 }
 }
