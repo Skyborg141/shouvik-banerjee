@@ -6,12 +6,44 @@ const SITE = {
   /* Scrolling banner */
   ticker: ["Full-stack developer", "AI and machine learning", "Breaks things on purpose", "Builds games too", "Rajshahi, Bangladesh"],
 
-  /* S: used most across the projects. A: used in real projects. B: worked with. Move things around freely. */
-  tiers: [
-    ["S", "Reach for first", ["Python", "JavaScript", "React", "Node.js and Express", "NumPy", "pandas", "HTML and CSS", "Git and GitHub"]],
-    ["A", "Used in real projects", ["PyTorch", "TensorFlow", "Scikit-learn", "FastAPI", "Ollama and RAG", "MongoDB", "MySQL", "Streamlit", "Plotly", "Three.js", "PHP", "Postman", "Firebase"]],
-    ["B", "Worked with", ["TypeScript", "Laravel", "Flask", "Angular", "Vue", "OpenCV", "OpenGL", "Blender", "pytest", "Linux"]],
+  /* The planets around the globe. One orbit per area: [area, colour, [[skill, [projects that use it]], ...]].
+     A planet grows with the number of projects. Project names must match "projects" or "papers" below. */
+  orbits: [
+    ["Languages", "#d9861f", [
+      ["Python", ["Quattro AI", "Varisight", "Wave Equation Simulator", "Heart Disease Prediction", "Attn-GAN", "Bangla sentiment"]],
+      ["JavaScript", ["Jatrify", "Quattro AI", "Nouka: Boat Simulator", "Stochastoshi", "SecureNestBD", "AuroraWeather"]],
+      ["HTML and CSS", ["Jatrify", "Quattro AI", "Nouka: Boat Simulator", "Stochastoshi", "SecureNestBD", "AuroraWeather"]],
+      ["PHP", ["SecureNestBD"]],
+    ]],
+    ["AI and machine learning", "#d6589f", [
+      ["Scikit-learn", ["Heart Disease Prediction", "Bangla sentiment"]],
+      ["PyTorch", ["Attn-GAN"]],
+      ["Ollama", ["Quattro AI"]],
+      ["TensorFlow", ["Bangla sentiment"]],
+      ["ChromaDB", ["Quattro AI"]],
+      ["Transformers", ["Bangla sentiment"]],
+    ]],
+    ["Web and 3D", "#2a8fe6", [
+      ["React", ["Jatrify"]],
+      ["Vite", ["Jatrify", "Nouka: Boat Simulator", "AuroraWeather"]],
+      ["FastAPI", ["Quattro AI"]],
+      ["Three.js", ["Nouka: Boat Simulator"]],
+      ["Express", ["Jatrify"]],
+      ["Bootstrap", ["SecureNestBD"]],
+    ]],
+    ["Data and databases", "#1fa463", [
+      ["NumPy", ["Varisight", "Wave Equation Simulator", "Heart Disease Prediction", "Attn-GAN", "Bangla sentiment"]],
+      ["MongoDB", ["Jatrify"]],
+      ["pandas", ["Varisight", "Heart Disease Prediction", "Attn-GAN", "Bangla sentiment"]],
+      ["Streamlit", ["Varisight", "Wave Equation Simulator"]],
+      ["Matplotlib", ["Varisight", "Wave Equation Simulator", "Heart Disease Prediction", "Attn-GAN", "Bangla sentiment"]],
+      ["Firebase", ["Jatrify"]],
+      ["Plotly", ["Varisight", "Wave Equation Simulator"]],
+      ["MySQL", ["SecureNestBD"]],
+    ]],
   ],
+  papers: ["Attn-GAN", "Bangla sentiment"],
+  alsoUsed: ["TypeScript", "Laravel", "Flask", "Angular", "Vue", "OpenCV", "OpenGL", "Blender", "Postman", "pytest", "Git and GitHub", "Linux"],
 
   projects: [
     { name: "Jatrify", img: "jatrify", kind: "Full-stack · Maps · Realtime", line: "A ride-hailing platform for Dhaka. Search to the house, drag the map to set a pickup, and follow your driver live.", metrics: [["4", "connected apps"], ["2", "languages"], ["Live", "GPS tracking"]], tags: ["React", "Express", "MongoDB"], about: "An Uber-style platform where riders book and track trips live, drivers accept them by GPS, owners register vehicles and admins approve requests.", points: ["Search down to the house, or drag the map to set pickup and drop-off", "Live tracking, surge and intercity pricing, chat, calls and an SOS button", "Rider, driver, fleet-owner and admin apps in English and Bangla"], stack: "React, Express, MongoDB, Firebase Auth, WebRTC", repo: "Jatrify", demo: "https://jatrify.vercel.app", note: "" },

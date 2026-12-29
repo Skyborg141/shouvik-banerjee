@@ -56,11 +56,125 @@ const isLight = () => document.documentElement.dataset.mode === "light";
 /* ---------- theme ---------- */
 $("mode").onclick = () => { const m = isLight() ? "dark" : "light"; document.documentElement.dataset.mode = m; try { localStorage.setItem("theme", m); } catch {} dispatchEvent(new Event("modechange")); };
 
-/* ---------- headings, banner, tiers ---------- */
+/* ---------- headings and banner ---------- */
 qa("h2").forEach(h => { if (h.closest("dialog")) return; const t = h.textContent.split(" "); h.setAttribute("aria-label", h.textContent); h.replaceChildren(...t.map((w, i) => { const s = el("span", "", w + (i < t.length - 1 ? " " : "")); s.style.setProperty("--i", i); s.ariaHidden = "true"; return s; })); });
 if (!still) { document.documentElement.classList.add("js"); const seen = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) { e.target.classList.add("seen"); seen.unobserve(e.target); } }), { threshold: .2 }); qa(".head").forEach(h => seen.observe(h)); }
 { const line = SITE.ticker.join("  ★  ").toUpperCase() + "  ★"; for (let i = 0; i < 4; i++) { const p = el("p", "", line); if (i) p.ariaHidden = "true"; $("ticker").append(p); } }
-SITE.tiers.forEach(([k, name, list]) => { const d = el("div", "tier"), b = el("b", "", k), w = el("div"), u = el("ul"); b.append(el("small", "", "TIER")); list.forEach(s => u.append(el("li", "", s))); w.append(el("p", "", name), u); d.append(b, w); $("tiers").append(d); });
+
+/* ---------- skill orbit: a globe with skills as planets ---------- */
+{
+  const space = $("space"), svg = $("paths"), cv = $("earth"), c = cv.getContext("2d"), TAU = Math.PI * 2;
+  const names = [...SITE.projects.map(p => p.name), ...SITE.papers], K = [.43, .62, .81, 1], PERIOD = [80, 110, 145, 185];
+  let W, H, cx, cy, RX, ratio, rot, R, speed = 1, over = false, held = false, last = 0, clock = 0, n = 0, pin = null, peek = null;
+
+  const planets = SITE.orbits.flatMap(([area, colour, list], o) => list.map(([name, uses], i) => {
+    const b = el("button", "planet"), ball = el("i"), tag = el("span", "", name), many = uses.length;
+    b.type = "button"; b.style.setProperty("--c", colour); b.setAttribute("aria-label", `${name}, used in ${many} project${many > 1 ? "s" : ""}`); b.append(ball, tag); space.append(b);
+    return { kind: "skill", name, uses, area, o, a: (i / list.length + [.06, .31, .12, .015][o]) * TAU, b, ball, tag, many };
+  }));
+  const chips = names.map(name => { const b = el("button", "", name); b.type = "button"; $("uses").append(b); return { kind: "project", name, b, skills: planets.filter(p => p.uses.includes(name)) }; });
+  SITE.orbits.forEach(([area, colour]) => { const l = el("li", "", area); l.style.setProperty("--c", colour); $("areas").append(l); });
+  $("also").textContent = "Also worked with: " + SITE.alsoUsed.join(", ") + ".";
+
+  /* what is lit: a skill lights its projects, a project lights its skills */
+  function show() {
+    const s = peek || pin, go = $("foundGo"), join = a => a.length < 2 ? a[0] : a.slice(0, -1).join(", ") + " and " + a[a.length - 1];
+    planets.forEach(p => { p.on = s && (s === p || s.kind === "project" && s.skills.includes(p)); p.b.classList.toggle("on", !!p.on); p.b.setAttribute("aria-pressed", pin === p); });
+    chips.forEach(p => { p.b.classList.toggle("on", !!s && (s === p || s.kind === "skill" && s.uses.includes(p.name))); p.b.setAttribute("aria-pressed", pin === p); });
+    space.classList.toggle("lit", !!s);
+    $("found").textContent = !s ? "Pick a planet to see where I used it, or pick a project to light up its planets." : s.kind === "skill" ? `${s.name} is in ${join(s.uses)}.` : `${s.name} uses ${join(s.skills.map(p => p.name))}.`;
+    const i = s && s.kind === "project" ? SITE.projects.findIndex(p => p.name === s.name) : -1, paper = s && s.kind === "project" && i < 0;
+    go.hidden = i < 0 && !paper; go.textContent = paper ? "Read about it" : "See the project"; go.href = paper ? "#research" : "#projects"; go.onclick = i < 0 ? null : e => { e.preventDefault(); openProject(i); };
+    if (still) frame(last);
+  }
+  [...planets, ...chips].forEach(p => {
+    p.b.onclick = e => { e.stopPropagation(); pin = pin === p ? null : p; peek = null; show(); };
+    p.b.onpointerenter = e => { if (e.pointerType !== "mouse") return; over = p.kind === "skill"; peek = p; show(); };
+    p.b.onpointerleave = () => { over = false; peek = null; show(); };
+    p.b.onfocus = () => { over = p.kind === "skill" && p.b.matches(":focus-visible"); }; p.b.onblur = () => over = false;
+  });
+  space.onclick = () => { pin = null; show(); };
+  $("hold").onclick = e => { e.stopPropagation(); held = !held; $("hold").textContent = held ? "Play" : "Pause"; }; $("hold").hidden = still;
+
+  /* globe texture: sea, land coloured by latitude, ice and a loose layer of cloud */
+  const TW = 720, TH = 360, land = new Uint8Array(TW * TH * 3), cloud = new Float32Array(TW * TH);
+  let ready = false, px, img;
+  { const seed = Array.from({ length: 4096 }, (_, i) => { const s = Math.sin(i * 127.1 + 11.7) * 43758.5453; return s - Math.floor(s); });
+    const noise = (x, y, wrap) => { const i = Math.floor(x), j = Math.floor(y), f = x - i, g = y - j, u = f * f * (3 - 2 * f), v = g * g * (3 - 2 * g), at = (a, b) => seed[((a % wrap + wrap) % wrap + b * 97) & 4095]; return (at(i, j) * (1 - u) + at(i + 1, j) * u) * (1 - v) + (at(i, j + 1) * (1 - u) + at(i + 1, j + 1) * u) * v; };
+    const fbm = (x, y, w) => { let s = 0, a = .5; for (let o = 0; o < 5; o++) { s += a * noise(x * w, y * w * .5, w); w *= 2; a *= .5; } return s; };
+    const mix = (a, b, t) => a.map((v, i) => v + (b[i] - v) * Math.max(0, Math.min(1, t))), ramp = (x, a, b) => Math.max(0, Math.min(1, (x - a) / (b - a))), pic = new Image();
+    pic.onload = () => {
+      const k = document.createElement("canvas"); k.width = TW; k.height = TH; const g = k.getContext("2d", { willReadFrequently: true }); g.drawImage(pic, 0, 0); const m = g.getImageData(0, 0, TW, TH).data, at = (x, y) => m[(Math.max(0, Math.min(TH - 1, y)) * TW + (x + TW) % TW) * 4];
+      for (let y = 0; y < TH; y++) for (let x = 0; x < TW; x++) {
+        const q = y * TW + x, lat = 90 - (y + .5) / 2, f = fbm(x / TW, y / TH, 10), w = fbm(x / TW + .3, y / TH * 1.6 + 3, 6);
+        let col, sum = 0; for (let b = -1; b < 2; b++) for (let a = -1; a < 2; a++) sum += at(x + a, y + b) * (a && b ? 1 : a || b ? 2 : 4);
+        const shore = sum / 4080, sea = mix(mix([9, 58, 128], [16, 92, 172], f * 1.4), [205, 226, 240], (lat - 80) / 5);
+        if (shore > .02) { col = mix([38, 112, 66], [196, 160, 98], 1.5 - Math.abs(lat - 24) / 11 + (f - .5) * 3 - 1.5 * ramp(x, 496, 530) * (1 - ramp(x, 600, 660)) - .7 * (1 - ramp(x, 310, 330))); col = mix(col, [92, 118, 82], (Math.abs(lat) - 45) / 18); col = mix(col, [232, 241, 248], (Math.abs(lat) - 66 + (f - .5) * 16) / 7); if (x > 210 && x < 325 && lat > 60) col = [230, 240, 248]; col = mix(sea, col, (shore - .2) / .6); }
+        else col = sea;
+        land.set(col, q * 3); cloud[q] = Math.max(0, Math.min(.8, (w - .5) * 4.2));
+      }
+      ready = true; frame(last);
+    };
+    pic.src = LAND;
+  }
+  /* for each pixel of the disc: which row and column of the texture it shows, and how bright it is */
+  function lens() {
+    const D = Math.min(devicePixelRatio || 1, 2), S = Math.round(R * 2 * D), tilt = -.41, ct = Math.cos(tilt), st = Math.sin(tilt); cv.width = cv.height = S; cv.style.width = cv.style.height = R * 2 + "px"; cv.style.left = cx - R + "px"; cv.style.top = cy - R + "px"; img = c.createImageData(S, S); px = [];
+    for (let j = 0; j < S; j++) for (let i = 0; i < S; i++) {
+      const x = (i + .5) / S * 2 - 1, y = 1 - (j + .5) / S * 2, r = Math.hypot(x, y); if (r > 1) continue;
+      const z = Math.sqrt(1 - r * r), X = x * ct + y * st, Y = -x * st + y * ct, Y2 = Y * .94 + z * .34, Z2 = z * .94 - Y * .34, rim = (1 - z) ** 2.6;
+      px.push((j * S + i) * 4, Math.min(TH - 1, Math.floor((.5 - Math.asin(Math.max(-1, Math.min(1, Y2))) / Math.PI) * TH)), Math.atan2(X, Z2) / TAU * TW, .5 + .62 * z + .16 * (y - x) * z, rim * .75, Math.min(1, (1 - r) * S / 2) * 255);
+    }
+    px = new Float32Array(px);
+  }
+  function globe(t) {
+    if (!ready) return; const d = img.data, turn = 537 - t * TW / 60, drift = turn - t * 1.6 + 9e3;
+    for (let k = 0; k < px.length; k += 6) {
+      const q = px[k], row = px[k + 1] * TW, u = px[k + 2], s = px[k + 3], rim = px[k + 4], v = ((u + turn) % TW + TW) % TW, i = v | 0, f = v - i, a = (row + i) * 3, b = (row + (i + 1) % TW) * 3, w = cloud[row + Math.floor(u + drift) % TW];
+      d[q] = ((land[a] * (1 - f) + land[b] * f) * (1 - w) + 240 * w) * s * (1 - rim) + 110 * rim; d[q + 1] = ((land[a + 1] * (1 - f) + land[b + 1] * f) * (1 - w) + 246 * w) * s * (1 - rim) + 190 * rim; d[q + 2] = ((land[a + 2] * (1 - f) + land[b + 2] * f) * (1 - w) + 255 * w) * s * (1 - rim) + 255 * rim; d[q + 3] = px[k + 5];
+    }
+    c.putImageData(img, 0, 0);
+    /* a small light over Rajshahi: 24.4 N, 88.6 E */
+    const S = cv.width / 2, la = .4258, lo = ((537.2 - turn) / TW) * TAU, X = Math.cos(la) * Math.sin(lo), Y2 = Math.sin(la), Z2 = Math.cos(la) * Math.cos(lo), Y = Y2 * .94 - Z2 * .34, z = Z2 * .94 + Y2 * .34;
+    if (z > .1) { const x = X * Math.cos(-.41) - Y * Math.sin(-.41), y = X * Math.sin(-.41) + Y * Math.cos(-.41), u = S + x * S, v = S - y * S, g = c.createRadialGradient(u, v, 0, u, v, S * .13); g.addColorStop(0, "rgba(255,236,170,1)"); g.addColorStop(.22, "rgba(255,206,92,.9)"); g.addColorStop(1, "rgba(255,190,70,0)"); c.globalAlpha = Math.min(1, z * 2); c.fillStyle = g; c.fillRect(u - S * .13, v - S * .13, S * .26, S * .26); c.globalAlpha = 1; }
+  }
+  let link;
+  function layout() {
+    W = space.clientWidth; H = space.clientHeight; if (!W) return; const slim = W < 700; cx = W / 2; cy = H / 2;
+    RX = slim ? W / 2 - 30 : Math.min(W / 2 - 62, 500); ratio = slim ? Math.min(1.75, (H / 2 - 48) / RX) : Math.min(W < 1000 ? .7 : .5, (H / 2 - 62) / RX); rot = slim ? 0 : -.1; R = slim ? 42 : Math.min(92, RX * .19); space.style.setProperty("--r", R + "px");
+    let s = ""; for (let i = 0; i < 90; i++) { const r = k => { const v = Math.sin(i * 91.7 + k * 37.3) * 9871.13; return v - Math.floor(v); }; s += `<circle class="star" cx="${r(1) * W}" cy="${r(2) * H}" r="${.4 + r(3) ** 4 * 1.2}" opacity="${.2 + r(4) * .5}"/>`; }
+    svg.innerHTML = s + K.map((k, i) => `<ellipse cx="${cx}" cy="${cy}" rx="${RX * k}" ry="${RX * k * ratio}" transform="rotate(${rot * 180 / Math.PI} ${cx} ${cy})"/>`).join("") + "<path/>"; link = svg.lastChild; svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
+    planets.forEach(p => { p.d = (slim ? 9 : 14) + Math.sqrt(p.many) * (slim ? 7 : 12.5); p.ball.style.width = p.ball.style.height = p.d + "px"; p.tw = p.tag.offsetWidth; p.th = p.tag.offsetHeight; });
+    lens(); frame(last);
+  }
+  function frame(ms) {
+    const dt = Math.min(.05, Math.max(0, (ms - last) / 1000)); last = ms; speed += ((over || held ? 0 : 1) - speed) * .12; if (!still) clock += dt * speed;
+    if (!W) return; const cr = Math.cos(rot), sr = Math.sin(rot);
+    planets.forEach(p => {
+      const a = p.a + clock * TAU / PERIOD[p.o], k = RX * K[p.o], u = Math.cos(a) * k, v = Math.sin(a) * k * ratio, near = (Math.sin(a) + 1) / 2;
+      p.x = cx + u * cr - v * sr; p.y = cy + u * sr + v * cr; p.near = near; p.s = .74 + near * .34; p.ang = a;
+      p.b.style.transform = `translate(${p.x.toFixed(1)}px,${p.y.toFixed(1)}px)`;
+      /* the bright side always faces the globe */
+      p.ball.style.transform = `translate(-50%,-50%) scale(${p.s.toFixed(3)}) rotate(${(Math.atan2(cy - p.y, cx - p.x) + Math.PI / 2).toFixed(3)}rad)`; p.tag.style.transform = p.up ? `translate(-50%,calc(-100% - ${(p.d * p.s / 2 + 3).toFixed(1)}px))` : `translate(-50%,${(p.d * p.s / 2 + 4).toFixed(1)}px)`;
+      const z = Math.round(near * 40) + (near > .5 ? 60 : 0) + (p.on ? 200 : 0); if (z !== p.z) p.b.style.zIndex = p.z = z;
+    });
+    /* where names would collide, the nearer or busier planet keeps its name */
+    if (n++ % 6 === 0 || still) { const kept = [], hit = (a, b) => a[0] < b[2] && a[2] > b[0] && a[1] < b[3] && a[3] > b[1];
+      [...planets].sort((a, b) => (b.on ? 9 : 0) + b.many * .3 + b.near + (b.said ? .4 : 0) - (a.on ? 9 : 0) - a.many * .3 - a.near - (a.said ? .4 : 0)).forEach(p => {
+        const ball = q => { const r = q.d * q.s / 2 - 1; return [q.x - r, q.y - r, q.x + r, q.y + r]; };
+        const at = up => { const top = up ? p.y - p.d * p.s / 2 - 3 - p.th : p.y + p.d * p.s / 2 + 4; return [p.x - p.tw / 2 - 2, top, p.x + p.tw / 2 + 2, top + p.th]; };
+        const free = box => { const gx = Math.max(box[0], Math.min(cx, box[2])) - cx, gy = Math.max(box[1], Math.min(cy, box[3])) - cy; return box[0] > 0 && box[2] < W && !(p.near < .5 && Math.hypot(gx, gy) < R + 3) && !kept.some(k => hit(box, k)) && !planets.some(q => q !== p && hit(box, ball(q))); };
+        /* below if it fits, else above; stay on the same side while it still fits */
+        const side = [!!p.up, !p.up].find(s => free(at(s))); if (side !== undefined) p.up = side;
+        p.said = side !== undefined || !!p.on; if (p.said) kept.push(at(p.up)); p.b.classList.toggle("hush", !p.said);
+      }); }
+    const s = peek || pin, lit = s && s.kind === "project" ? s.skills.map(p => [Math.atan2(p.y - cy, p.x - cx), p]).sort((a, b) => a[0] - b[0]).map(q => q[1]) : [];
+    link.setAttribute("d", lit.length > 1 ? "M" + lit.map(p => p.x.toFixed(1) + " " + p.y.toFixed(1)).join("L") + (lit.length > 2 ? "Z" : "") : "");
+    globe(clock);
+  }
+  new ResizeObserver(layout).observe(space); show(); document.fonts?.ready.then(layout);
+  if (!still) whileVisible(space, frame);
+}
 
 /* ---------- GitHub ---------- */
 {

@@ -79,9 +79,17 @@
 </section>
 
 <section class="ch" id="skills">
-  <div class="head"><b>02</b><div><span>Chapter</span><h2>Skill Tree</h2></div></div>
-  <p class="sub">Sorted by how much I lean on each one, not by how good it looks on a résumé.</p>
-  <div id="tiers"></div>
+  <div class="head"><b>02</b><div><span>Chapter</span><h2>Skill Orbit</h2></div></div>
+  <p class="sub">Every planet is a skill I've used in a project on this page. The bigger the planet, the more projects it's in.</p>
+  <div class="space" id="space">
+    <svg id="paths" aria-hidden="true"></svg>
+    <canvas id="earth" role="img" aria-label="A turning globe with a light over Rajshahi, Bangladesh"></canvas>
+    <button type="button" id="hold">Pause</button>
+  </div>
+  <ul class="areas" id="areas"></ul>
+  <div class="found"><p id="found" role="status"></p><a id="foundGo" href="#research" hidden></a></div>
+  <div class="uses" id="uses" role="group" aria-label="Projects"></div>
+  <p class="also" id="also"></p>
 </section>
 
 <section class="ch" id="github">
@@ -164,6 +172,7 @@
 <dialog id="detail" aria-labelledby="dName"><button class="x" type="button" aria-label="Close"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button><img id="dImg" alt="" width="960" height="600"><div class="db"><p class="tag" id="dKind"></p><h2 id="dName"></h2><p id="dAbout"></p><ul id="dPoints"></ul><p id="dStack"></p><p id="dNote"></p><div class="row" id="dLinks"></div></div></dialog>
 <dialog id="jump" aria-label="Jump to a section or project"><label class="hide" for="jq">Search sections and projects</label><input id="jq" autocomplete="off" placeholder="Jump to a section or project"><ul id="jlist"></ul></dialog>
 <script src="data.js"></script>
+<script src="globe.js"></script>
 <script src="main.js"></script>
 </body>
 </html>
