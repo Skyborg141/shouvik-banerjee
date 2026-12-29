@@ -287,8 +287,19 @@ qa("dialog").forEach(d => d.addEventListener("click", e => { if (e.target === d)
 
 /* ---------- contact ---------- */
 {
-  let open = false; const main = $("reveal");
-  const show = () => { if (open) return; open = true; const a = el("a", "", SITE.email); a.href = "mailto:" + SITE.email; $("locked").replaceChildren(a); main.textContent = "Copy email"; };
+  let open = false; const main = $("reveal"), hello = $("hello"), GLYPHS = "01<>/#$%&*+=?";
+  /* scrambled characters settle into the real text from left to right */
+  const decrypt = (node, text, delay) => {
+    if (still) return node.textContent = text; const t0 = performance.now() + delay; node.textContent = "";
+    const run = t => { const n = Math.floor((t - t0) / 22); if (n >= text.length) return node.textContent = text; if (n >= 0) node.textContent = text.slice(0, n) + [...text.slice(n, n + 9)].map(c => c === " " ? c : GLYPHS[Math.random() * GLYPHS.length | 0]).join(""); requestAnimationFrame(run); };
+    requestAnimationFrame(run);
+  };
+  const show = () => {
+    if (open) return; open = true; main.textContent = "Copy email";
+    const rows = [["email", SITE.email, "mailto:" + SITE.email], ["linkedin", "in/shouvik007", "https://www.linkedin.com/in/shouvik007/"], ["github", SITE.github, "https://github.com/" + SITE.github], ["base", "Rajshahi, Bangladesh"]];
+    $("locked").replaceChildren(...rows.map(([k, v, u], i) => { const p = el("p", "kv"), a = el(u ? "a" : "span"); if (u) { a.href = u; a.setAttribute("aria-label", v); } p.append(el("span", "", k), a); decrypt(a, v, i * 170); return p; }));
+    decrypt(hello, "channel open, say hi ", 1000);
+  };
   $("locked").querySelector("button").onclick = show;
   main.onclick = async () => { if (!open) return show(); try { await navigator.clipboard.writeText(SITE.email); main.textContent = "Email copied"; } catch { main.textContent = "Select it in the terminal"; } setTimeout(() => main.textContent = "Copy email", 2000); };
 }
