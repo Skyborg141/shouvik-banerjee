@@ -306,6 +306,32 @@ qa("dialog").forEach(d => d.addEventListener("click", e => { if (e.target === d)
   addEventListener("keydown", e => { if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") { e.preventDefault(); open(); } });
 }
 
+/* ---------- buttons that lean towards the mouse ---------- */
+if (!still && matchMedia("(hover: hover) and (pointer: fine)").matches) {
+  const pills = qa(".pill").filter(b => !b.closest("dialog")).map(b => ({ b, arrow: b.querySelector("i"), x: 0, y: 0, vx: 0, vy: 0 }));
+  let mx = -1e4, my = -1e4, id = 0;
+  const lean = () => {
+    let busy = false;
+    /* read every position first, then move */
+    const want = pills.map(p => {
+      const r = p.b.getBoundingClientRect(), dx = mx - (r.left - p.x + r.width / 2), dy = my - (r.top - p.y + r.height / 2), out = Math.hypot(Math.max(0, Math.abs(dx) - r.width / 2), Math.max(0, Math.abs(dy) - r.height / 2));
+      if (!r.width || out > 70) return [0, 0];
+      /* full pull under the mouse; a button nearby steps aside a little, so neighbours never overlap */
+      const lim = out < 1 ? [11, 10] : [4, 4], pull = out < 1 ? 1 : out / 70 - 1, bend = (d, max, k) => Math.tanh(d * k / max) * max * pull;
+      return [bend(dx, lim[0], .3), bend(dy, lim[1], .5)];
+    });
+    pills.forEach((p, i) => {
+      const [tx, ty] = want[i]; p.vx = (p.vx + (tx - p.x) * .14) * .74; p.vy = (p.vy + (ty - p.y) * .14) * .74; p.x += p.vx; p.y += p.vy;
+      if (Math.abs(p.vx) + Math.abs(p.vy) + Math.abs(tx - p.x) + Math.abs(ty - p.y) > .06) busy = true; else { p.x = tx; p.y = ty; }
+      const at = p.x || p.y; p.b.style.transform = at ? `translate(${p.x.toFixed(2)}px,${p.y.toFixed(2)}px)` : ""; if (p.arrow) p.arrow.style.transform = at ? `translate(${(p.x * .35).toFixed(2)}px,${(p.y * .35).toFixed(2)}px)` : "";
+    });
+    id = busy ? requestAnimationFrame(lean) : 0;
+  };
+  const wake = () => { if (!id) id = requestAnimationFrame(lean); };
+  addEventListener("pointermove", e => { if (e.pointerType === "mouse") { mx = e.clientX; my = e.clientY; wake(); } }, { passive: true });
+  document.documentElement.addEventListener("pointerleave", () => { mx = my = -1e4; wake(); }); addEventListener("scroll", wake, { passive: true });
+}
+
 /* ---------- header, dock and glass ---------- */
 qa(".box, .three article, .term, .chat").forEach(e => e.classList.add("glass"));
 {
