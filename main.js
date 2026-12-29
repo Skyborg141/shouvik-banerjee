@@ -73,18 +73,19 @@ if (!still) { document.documentElement.classList.add("js"); const seen = new Int
 
 /* ---------- skill orbit: a globe with skills as planets ---------- */
 {
-  const space = $("space"), svg = $("paths"), cv = $("earth"), c = cv.getContext("2d"), TAU = Math.PI * 2;
+  const pin2 = $("pin"), moon = $("moon"), space = $("space"), svg = $("paths"), cv = $("earth"), c = cv.getContext("2d"), TAU = Math.PI * 2;
   const names = [...SITE.projects.map(p => p.name), ...SITE.papers], K = [.43, .62, .81, 1], PERIOD = [80, 110, 145, 185];
   let W, H, cx, cy, RX, ratio, rot, R, speed = 1, over = false, held = false, last = 0, clock = 0, n = 0, pin = null, peek = null;
 
-  const planets = SITE.orbits.flatMap(([area, colour, list], o) => list.map(([name, uses], i) => {
-    const b = el("button", "planet"), ball = el("i"), tag = el("span", "", name), many = uses.length;
-    b.type = "button"; b.style.setProperty("--c", colour); b.setAttribute("aria-label", `${name}, used in ${many} project${many > 1 ? "s" : ""}`); b.append(ball, tag); space.append(b);
-    return { kind: "skill", name, uses, area, o, a: (i / list.length + [.06, .31, .12, .015][o]) * TAU, b, ball, tag, many };
+  const logo = file => { const i = el("img"); i.src = `img/tech/${file}.svg`; i.alt = ""; i.draggable = false; if (["express", "threejs", "flask", "github", "ollama", "linux"].includes(file)) i.className = "ink"; return i; };
+  const planets = SITE.orbits.flatMap(([area, colour, list], o) => list.map(([name, uses, files], i) => {
+    const b = el("button", "planet"), ball = el("i"), face = el("em"), tag = el("span", "", name), many = uses.length;
+    b.type = "button"; b.style.setProperty("--c", colour); b.setAttribute("aria-label", `${name}, used in ${many} project${many > 1 ? "s" : ""}`); face.append(...files.split(" ").map(logo)); b.append(ball, face, tag); space.append(b);
+    return { kind: "skill", name, uses, area, o, a: (i / list.length + [.06, .31, .12, .015][o]) * TAU, b, ball, face, tag, many };
   }));
   const chips = names.map(name => { const b = el("button", "", name); b.type = "button"; $("uses").append(b); return { kind: "project", name, b, skills: planets.filter(p => p.uses.includes(name)) }; });
   SITE.orbits.forEach(([area, colour]) => { const l = el("li", "", area); l.style.setProperty("--c", colour); $("areas").append(l); });
-  $("also").textContent = "Also worked with: " + SITE.alsoUsed.join(", ") + ".";
+  SITE.alsoUsed.forEach(([name, file]) => { const l = el("li"); l.append(logo(file), name); $("also").append(l); });
 
   /* what is lit: a skill lights its projects, a project lights its skills */
   function show() {
@@ -144,9 +145,12 @@ if (!still) { document.documentElement.classList.add("js"); const seen = new Int
       d[q] = ((land[a] * (1 - f) + land[b] * f) * (1 - w) + 240 * w) * s * (1 - rim) + 110 * rim; d[q + 1] = ((land[a + 1] * (1 - f) + land[b + 1] * f) * (1 - w) + 246 * w) * s * (1 - rim) + 190 * rim; d[q + 2] = ((land[a + 2] * (1 - f) + land[b + 2] * f) * (1 - w) + 255 * w) * s * (1 - rim) + 255 * rim; d[q + 3] = px[k + 5];
     }
     c.putImageData(img, 0, 0);
-    /* a small light over Rajshahi: 24.4 N, 88.6 E */
-    const S = cv.width / 2, la = .4258, lo = ((537.2 - turn) / TW) * TAU, X = Math.cos(la) * Math.sin(lo), Y2 = Math.sin(la), Z2 = Math.cos(la) * Math.cos(lo), Y = Y2 * .94 - Z2 * .34, z = Z2 * .94 + Y2 * .34;
-    if (z > .1) { const x = X * Math.cos(-.41) - Y * Math.sin(-.41), y = X * Math.sin(-.41) + Y * Math.cos(-.41), u = S + x * S, v = S - y * S, g = c.createRadialGradient(u, v, 0, u, v, S * .13); g.addColorStop(0, "rgba(255,236,170,1)"); g.addColorStop(.22, "rgba(255,206,92,.9)"); g.addColorStop(1, "rgba(255,190,70,0)"); c.globalAlpha = Math.min(1, z * 2); c.fillStyle = g; c.fillRect(u - S * .13, v - S * .13, S * .26, S * .26); c.globalAlpha = 1; }
+    /* the pin stays on Rajshahi, 24.4 N 88.6 E, and hides while that side is turned away */
+    const la = .4258, lo = ((537.2 - turn) / TW) * TAU, X = Math.cos(la) * Math.sin(lo), Y2 = Math.sin(la), Z2 = Math.cos(la) * Math.cos(lo), Y = Y2 * .94 - Z2 * .34, z = Z2 * .94 + Y2 * .34, ct = Math.cos(-.41), st = Math.sin(-.41);
+    pin2.style.transform = `translate(${(cx + (X * ct - Y * st) * R).toFixed(1)}px,${(cy - (X * st + Y * ct) * R).toFixed(1)}px) scale(${(.7 + .3 * Math.max(0, z)).toFixed(3)})`; pin2.style.opacity = Math.max(0, Math.min(1, z * 5 - .4)).toFixed(2);
+    /* the GitHub moon: a small, quick, tilted orbit close to the globe */
+    const q = t * TAU / 22 + 2.4, mz = Math.sin(q), mu = Math.cos(q) * R * 1.42, mv = mz * R * .34;
+    moon.style.transform = `translate(${(cx + mu * .93 + mv * .36).toFixed(1)}px,${(cy - mu * .36 + mv * .93).toFixed(1)}px) scale(${(.86 + mz * .16).toFixed(3)})`; moon.style.zIndex = mz > 0 ? 56 : 45;
   }
   let link;
   function layout() {
@@ -154,7 +158,7 @@ if (!still) { document.documentElement.classList.add("js"); const seen = new Int
     RX = slim ? W / 2 - 30 : Math.min(W / 2 - 62, 500); ratio = slim ? Math.min(1.75, (H / 2 - 48) / RX) : Math.min(W < 1000 ? .7 : .5, (H / 2 - 62) / RX); rot = slim ? 0 : -.1; R = slim ? 42 : Math.min(92, RX * .19); space.style.setProperty("--r", R + "px");
     let s = ""; for (let i = 0; i < 90; i++) { const r = k => { const v = Math.sin(i * 91.7 + k * 37.3) * 9871.13; return v - Math.floor(v); }; s += `<circle class="star" cx="${r(1) * W}" cy="${r(2) * H}" r="${.4 + r(3) ** 4 * 1.2}" opacity="${.2 + r(4) * .5}"/>`; }
     svg.innerHTML = s + K.map((k, i) => `<ellipse cx="${cx}" cy="${cy}" rx="${RX * k}" ry="${RX * k * ratio}" transform="rotate(${rot * 180 / Math.PI} ${cx} ${cy})"/>`).join("") + "<path/>"; link = svg.lastChild; svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
-    planets.forEach(p => { p.d = (slim ? 9 : 14) + Math.sqrt(p.many) * (slim ? 7 : 12.5); p.ball.style.width = p.ball.style.height = p.d + "px"; p.tw = p.tag.offsetWidth; p.th = p.tag.offsetHeight; });
+    planets.forEach(p => { p.d = (slim ? 20 : 31) + Math.sqrt(p.many) * (slim ? 6 : 10); p.ball.style.width = p.ball.style.height = p.d + "px"; p.face.style.width = p.d * (p.face.children.length > 1 ? .82 : .61) + "px"; p.tw = p.tag.offsetWidth; p.th = p.tag.offsetHeight; });
     lens(); frame(last);
   }
   function frame(ms) {
@@ -162,10 +166,10 @@ if (!still) { document.documentElement.classList.add("js"); const seen = new Int
     if (!W) return; const cr = Math.cos(rot), sr = Math.sin(rot);
     planets.forEach(p => {
       const a = p.a + clock * TAU / PERIOD[p.o], k = RX * K[p.o], u = Math.cos(a) * k, v = Math.sin(a) * k * ratio, near = (Math.sin(a) + 1) / 2;
-      p.x = cx + u * cr - v * sr; p.y = cy + u * sr + v * cr; p.near = near; p.s = .74 + near * .34; p.ang = a;
+      p.x = cx + u * cr - v * sr; p.y = cy + u * sr + v * cr; p.near = near; p.s = .8 + near * .26; p.ang = a;
       p.b.style.transform = `translate(${p.x.toFixed(1)}px,${p.y.toFixed(1)}px)`;
       /* the bright side always faces the globe */
-      p.ball.style.transform = `translate(-50%,-50%) scale(${p.s.toFixed(3)}) rotate(${(Math.atan2(cy - p.y, cx - p.x) + Math.PI / 2).toFixed(3)}rad)`; p.tag.style.transform = p.up ? `translate(-50%,calc(-100% - ${(p.d * p.s / 2 + 3).toFixed(1)}px))` : `translate(-50%,${(p.d * p.s / 2 + 4).toFixed(1)}px)`;
+      p.ball.style.transform = `translate(-50%,-50%) scale(${p.s.toFixed(3)}) rotate(${(Math.atan2(cy - p.y, cx - p.x) + Math.PI / 2).toFixed(3)}rad)`; p.face.style.transform = `translate(-50%,-50%) scale(${p.s.toFixed(3)})`; p.tag.style.transform = p.up ? `translate(-50%,calc(-100% - ${(p.d * p.s / 2 + 3).toFixed(1)}px))` : `translate(-50%,${(p.d * p.s / 2 + 4).toFixed(1)}px)`;
       const z = Math.round(near * 40) + (near > .5 ? 60 : 0) + (p.on ? 200 : 0); if (z !== p.z) p.b.style.zIndex = p.z = z;
     });
     /* where names would collide, the nearer or busier planet keeps its name */

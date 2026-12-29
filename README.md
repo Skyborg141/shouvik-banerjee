@@ -18,5 +18,6 @@ There is no build step. Open `index.html` in a browser, or serve the folder with
 | `main.js` | The 3D knot, skill orbit, moving project ring, dock, glass, GitHub data, drum and chat |
 | `globe.js` | The land outline for the globe |
 | `img/` | Portrait and project screenshots |
+| `img/tech/` | Technology logos, with their licences |
 
 Built with plain HTML, CSS, JavaScript and WebGL. Dock and theme icons are from [Lucide](https://lucide.dev) (ISC licence).
