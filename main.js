@@ -275,57 +275,6 @@ function openProject(i) {
 $("detail").querySelector(".x").onclick = () => $("detail").close();
 qa("dialog").forEach(d => d.addEventListener("click", e => { if (e.target === d) d.close(); }));
 
-/* ---------- drum: damped 2D wave equation on a circular skin ---------- */
-{
-  const cv = $("skin"), c = cv.getContext("2d"), N = 72, R = N / 2 - 1.5, inside = new Uint8Array(N * N);
-  let u = new Float32Array(N * N), v = new Float32Array(N * N), w = new Float32Array(N * N), W, H, S, audio = null, sound = false, active = 0;
-  for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) inside[j * N + i] = Math.hypot(i - N / 2 + .5, j - N / 2 + .5) < R ? 1 : 0;
-  function strike(x, y, amp) {
-    for (let j = 1; j < N - 1; j++) for (let i = 1; i < N - 1; i++) { const k = j * N + i; if (!inside[k]) continue; const a = -amp * Math.exp(-((i - x) ** 2 + (j - y) ** 2) / 14); u[k] += a; v[k] += a; }
-    active = 1;
-    if (sound) { audio ??= new AudioContext(); audio.resume(); const t = audio.currentTime, off = Math.hypot(x - N / 2, y - N / 2) / R, len = 1.7 - $("damp").value / 75;
-      /* frequency ratios of an ideal round membrane; hits near the rim ring brighter */
-      [[1, 1 - off * .7], [1.594, off], [2.136, off * .8], [2.296, .5 - off * .3], [2.653, off * .5]].forEach(([m, g]) => { if (g <= .02) return; const o = audio.createOscillator(), n = audio.createGain(); o.frequency.setValueAtTime(96 * m * 1.12, t); o.frequency.exponentialRampToValueAtTime(96 * m, t + .08); n.gain.setValueAtTime(g * .28, t); n.gain.exponentialRampToValueAtTime(.0008, t + Math.max(.18, len / m)); o.connect(n).connect(audio.destination); o.start(t); o.stop(t + 2); }); }
-  }
-  function step() {
-    const g = .001 + $("damp").value / 100 * .05, s = .24;
-    for (let j = 1; j < N - 1; j++) for (let i = 1; i < N - 1; i++) { const k = j * N + i; if (inside[k]) w[k] = (2 * u[k] - (1 - g) * v[k] + s * (u[k - 1] + u[k + 1] + u[k - N] + u[k + N] - 4 * u[k])) / (1 + g); }
-    [v, u, w] = [u, w, v];
-  }
-  const tilt = .5, X = (i, j) => W / 2 + (i - N / 2 + .5) * S, Y = (i, j, z) => H * .47 + (j - N / 2 + .5) * S * tilt - z * S * 17;
-  function size() { const b = cv.getBoundingClientRect(), d = Math.min(devicePixelRatio || 1, 2); if (!b.width) return; W = b.width; H = b.height; cv.width = W * d; cv.height = H * d; c.setTransform(d, 0, 0, d, 0, 0); S = Math.min(W / (N + 2), H / (N * tilt + 17)); draw(); }
-  function draw() {
-    c.clearRect(0, 0, W, H);
-    const cx = W / 2, cy = H * .47, rx = R * S + 5, ry = rx * tilt, deep = S * 11;
-    const g = c.createLinearGradient(0, cy, 0, cy + deep + ry); g.addColorStop(0, "#10233c"); g.addColorStop(1, "#04070b");
-    c.fillStyle = g; c.beginPath(); c.ellipse(cx, cy, rx, ry, 0, 0, Math.PI); c.lineTo(cx - rx, cy + deep); c.ellipse(cx, cy + deep, rx, ry, 0, Math.PI, 0, true); c.lineTo(cx + rx, cy); c.fill();
-    c.fillStyle = "rgb(18,52,92)"; c.beginPath(); c.ellipse(cx, cy, rx, ry, 0, 0, 7); c.fill();
-    let e = 0;
-    for (let j = 1; j < N - 2; j += 1) for (let i = 1; i < N - 2; i += 1) {
-      const k = j * N + i; if (!(inside[k] && inside[k + 1] && inside[k + N] && inside[k + N + 1])) continue;
-      const z = u[k], q = Math.max(-1, Math.min(1, z * 4)), l = Math.max(-1, Math.min(1, (u[k + 1] - u[k]) * 9 + (u[k] - u[k + N]) * 5)); e = Math.max(e, Math.abs(z));
-      const r0 = 18, g0 = 52, b0 = 92, m = Math.abs(q), t = q > 0 ? [238, 246, 255] : [46, 163, 255], sh = 1 + l * .45;
-      c.fillStyle = `rgb(${(r0 + (t[0] - r0) * m) * sh | 0},${(g0 + (t[1] - g0) * m) * sh | 0},${(b0 + (t[2] - b0) * m) * sh | 0})`;
-      c.beginPath(); c.moveTo(X(i), Y(i, j, z)); c.lineTo(X(i + 1) + .6, Y(i + 1, j, u[k + 1])); c.lineTo(X(i + 1) + .6, Y(i + 1, j + 1, u[k + N + 1]) + .6); c.lineTo(X(i), Y(i, j + 1, u[k + N]) + .6); c.fill();
-    }
-    c.strokeStyle = "rgba(191,219,254,.3)"; c.lineWidth = .8;
-    for (let j = 4; j < N - 1; j += 4) { c.beginPath(); let on = 0; for (let i = 1; i < N - 1; i++) { const k = j * N + i; if (!inside[k]) { on = 0; continue; } on ? c.lineTo(X(i), Y(i, j, u[k])) : c.moveTo(X(i), Y(i, j, u[k])); on = 1; } c.stroke(); }
-    for (let i = 4; i < N - 1; i += 4) { c.beginPath(); let on = 0; for (let j = 1; j < N - 1; j++) { const k = j * N + i; if (!inside[k]) { on = 0; continue; } on ? c.lineTo(X(i), Y(i, j, u[k])) : c.moveTo(X(i), Y(i, j, u[k])); on = 1; } c.stroke(); }
-    c.strokeStyle = "#2ea3ff"; c.lineWidth = 3; c.beginPath(); c.ellipse(cx, cy, rx, ry, 0, 0, 7); c.stroke();
-    return e;
-  }
-  const hit = (e, amp) => { const b = cv.getBoundingClientRect(), x = (e.clientX - b.left - W / 2) / S + N / 2 - .5, y = (e.clientY - b.top - H * .47) / (S * tilt) + N / 2 - .5; if (Math.hypot(x - N / 2, y - N / 2) < R - 1) strike(x, y, amp); };
-  let down = false, lx = 0, ly = 0;
-  cv.addEventListener("pointerdown", e => { down = true; lx = e.clientX; ly = e.clientY; hit(e, .95); });
-  cv.addEventListener("pointermove", e => { if (down && Math.hypot(e.clientX - lx, e.clientY - ly) > 46) { lx = e.clientX; ly = e.clientY; hit(e, .5); } });
-  addEventListener("pointerup", () => down = false); addEventListener("pointercancel", () => down = false);
-  $("sound").onclick = e => { sound = !sound; e.target.setAttribute("aria-pressed", sound); e.target.textContent = sound ? "Turn sound off" : "Turn sound on"; if (sound) strike(N * .42, N * .45, .8); };
-  $("still").onclick = () => { u.fill(0); v.fill(0); active = 0; draw(); };
-  new ResizeObserver(size).observe(cv); size();
-  let greeted = still;
-  whileVisible(cv, () => { if (!greeted) { greeted = true; strike(N * .36, N * .44, 1); } if (!active) return; step(); step(); step(); if (draw() < .002) { u.fill(0); v.fill(0); active = 0; draw(); } });
-}
-
 /* ---------- ask ---------- */
 {
   const log = $("log"), say = (t, k) => { log.append(el("p", k, t)); log.scrollTop = log.scrollHeight; };
@@ -346,7 +295,7 @@ qa("dialog").forEach(d => d.addEventListener("click", e => { if (e.target === d)
 
 /* ---------- jump menu ---------- */
 {
-  const secs = [["Top", "home"], ["Origin story", "story"], ["Power levels: skills", "skills"], ["Live code activity", "github"], ["The arsenal: projects", "projects"], ["In the lab: research", "research"], ["Ask Shouvik", "ask"], ["Side quest: hit the drum", "lab"], ["Contact", "contact"]];
+  const secs = [["Top", "home"], ["Origin story", "story"], ["Power levels: skills", "skills"], ["Live code activity", "github"], ["The arsenal: projects", "projects"], ["In the lab: research", "research"], ["Ask Shouvik", "ask"], ["Contact", "contact"]];
   const items = [...secs.map(([n, id]) => ({ n, k: "Chapter", run: () => $(id).scrollIntoView({ behavior: smooth }) })), ...PR.map((p, i) => ({ n: p.name, k: "Project", run: () => openProject(i) }))];
   let shown = [], cur = 0; const pick = i => { $("jump").close(); shown[i]?.run(); };
   const mark = () => [...$("jlist").children].forEach((li, i) => { li.classList.toggle("on", i === cur); if (i === cur) li.scrollIntoView({ block: "nearest" }); });
