@@ -71,122 +71,135 @@ qa("h2").forEach(h => { if (h.closest("dialog")) return; const t = h.textContent
 if (!still) { document.documentElement.classList.add("js"); const seen = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) { e.target.classList.add("seen"); seen.unobserve(e.target); } }), { threshold: .2 }); qa(".head").forEach(h => seen.observe(h)); }
 { const line = SITE.ticker.join("  ★  ").toUpperCase() + "  ★"; for (let i = 0; i < 4; i++) { const p = el("p", "", line); if (i) p.ariaHidden = "true"; $("ticker").append(p); } }
 
-/* ---------- skill orbit: a globe with skills as planets ---------- */
+/* ---------- skill brain: a neural network with skills as neurons ---------- */
 {
-  const pin2 = $("pin"), moon = $("moon"), space = $("space"), svg = $("paths"), cv = $("earth"), c = cv.getContext("2d"), TAU = Math.PI * 2;
-  const names = [...SITE.projects.map(p => p.name), ...SITE.papers], K = [.43, .62, .81, 1], PERIOD = [80, 110, 145, 185];
-  let W, H, cx, cy, RX, ratio, rot, R, speed = 1, over = false, held = false, last = 0, clock = 0, n = 0, pin = null, peek = null;
+  const space = $("space"), cv = $("brain"), c = cv.getContext("2d"), TAU = Math.PI * 2, CX = -.03, CY = -.1;
+  const names = [...SITE.projects.map(p => p.name), ...SITE.papers], list = a => a.length < 2 ? a[0] : a.slice(0, -1).join(", ") + " and " + a[a.length - 1], says = s => s.kind === "skill" ? `${s.name} is in ${list(s.uses)}.` : `${s.name} uses ${list(s.skills.map(p => p.name))}.`;
+  let W, H, cx, cy, S, tall, D, speed = 1, over = false, held = false, last = 0, clock = 0, n = 0, pin = null, peek = null, turn = 0, spin = 0, dragX = null, dragged = false, glow = 0;
+  let r0 = 7; const rnd = () => (r0 = r0 * 16807 % 2147483647) / 2147483647;
 
+  /* the shape, front on the left: cerebrum, two temporal lobes, cerebellum and stem, as [x, y, z, rx, ry, rz, points] */
+  const LOBES = [[0, 0, 0, 1.16, .74, .78, 330], [-.2, -.36, .4, .62, .25, .3, 56], [-.2, -.36, -.4, .62, .25, .3, 40], [.72, -.55, 0, .41, .27, .5, 96], [.4, -.74, 0, .15, .34, .15, 34]];
+  const depth = (x, y, z, [a, b, d, rx, ry, rz], i) => { const v = (y - b) / (i || y > 0 ? ry : ry * .72); return Math.hypot((x - a) / rx, v, (z - d) / rz); };
+  const inside = (x, y, z, but, k = .97) => LOBES.some((l, i) => i !== but && depth(x, y, z, l, i) < k);
+  const pts = [];
+  LOBES.forEach(([a, b, d, rx, ry, rz, count], i) => { for (let k = 0; k < count; k++) {
+    const v = 1 - 2 * (k + .5) / count, q = Math.sqrt(1 - v * v), t = k * 2.39996 + rnd() * .5, fold = .97 + .035 * Math.sin(t * 5 + v * 9) + rnd() * .02;
+    const x = a + rx * q * Math.cos(t) * fold, y = b + ry * v * fold * (i || v > 0 ? 1 : .72), z = d + rz * q * Math.sin(t) * fold; if (!inside(x, y, z, i)) pts.push({ x, y, z, rim: 1 });
+  } });
+  for (let k = 0; k < 210;) { const x = rnd() * 2.2 - 1.1, y = rnd() * 1.5 - .85, z = rnd() * 1.4 - .7; if (inside(x, y, z, -1, .86)) { pts.push({ x, y, z, rim: 0 }); k++; } }
+  pts.forEach(p => { const r = rnd(); p.hue = r < .56 ? 0 : r < .84 ? 1 : 2; p.r = 1 + rnd() * 1.3; p.beat = rnd() * TAU; });
+
+  /* skills sit on the near side, one region per area, pushed apart until none touch */
+  const HOME = [[-.8, .06], [-.12, .42], [-.14, -.28], [.66, .02]];
   const logo = file => { const i = el("img"); i.src = `img/tech/${file}.svg`; i.alt = ""; i.draggable = false; if (["express", "threejs", "flask", "github", "ollama", "linux"].includes(file)) i.className = "ink"; return i; };
-  const planets = SITE.orbits.flatMap(([area, colour, list], o) => list.map(([name, uses, files], i) => {
-    const b = el("button", "planet"), ball = el("i"), face = el("em"), tag = el("span", "", name), many = uses.length;
+  const cells = SITE.orbits.flatMap(([area, colour, list], o) => list.map(([name, uses, files], i) => {
+    const b = el("button", "cell"), ball = el("i"), face = el("em"), tag = el("span", "", name), many = uses.length, a = i / list.length * TAU + o;
     b.type = "button"; b.style.setProperty("--c", colour); b.setAttribute("aria-label", `${name}, used in ${many} project${many > 1 ? "s" : ""}`); face.append(...files.split(" ").map(logo)); b.append(ball, face, tag); space.append(b);
-    return { kind: "skill", name, uses, area, o, a: (i / list.length + [.06, .31, .12, .015][o]) * TAU, b, ball, face, tag, many };
+    return { kind: "skill", name, uses, colour, o, x: HOME[o][0] + Math.cos(a) * .16, y: HOME[o][1] + Math.sin(a) * .13, z: 0, b, ball, face, tag, many };
   }));
-  const chips = names.map(name => { const b = el("button", "", name); b.type = "button"; $("uses").append(b); return { kind: "project", name, b, skills: planets.filter(p => p.uses.includes(name)) }; });
+  for (let k = 0; k < 500; k++) {
+    cells.forEach(p => { p.x += (HOME[p.o][0] - p.x) * .006; p.y += (HOME[p.o][1] - p.y) * .006; });
+    cells.forEach((p, i) => cells.forEach((q, j) => { if (j <= i) return; const dx = q.x - p.x, dy = (q.y - p.y) * 1.02, d = Math.hypot(dx, dy) || .01, need = .285 + (p.many + q.many) * .006 + (p.o === q.o ? 0 : .012); if (d < need) { const f = (need - d) / d * .3; p.x -= dx * f; p.y -= dy * f; q.x += dx * f; q.y += dy * f; } }));
+    cells.forEach(p => { for (let g = 0; g < 6 && !LOBES.some((l, i) => i !== 2 && i !== 4 && depth(p.x, p.y, l[2], l, i) < .87); g++) { p.x += (CX - p.x) * .03; p.y += (.02 - p.y) * .03; } });
+  }
+  cells.forEach(p => { const e = 1 - depth(p.x, p.y, 0, LOBES[0], 0) ** 2; p.z = Math.max(.3, .8 * Math.sqrt(Math.max(0, e))) * .8; p.skill = true; p.hue = 1; });
+
+  /* wire each point to its nearest neighbours, plus a few long fibres */
+  const all = [...pts, ...cells], links = [], seen = new Set();
+  all.forEach((p, i) => p.near = []);
+  const join = (i, j) => { const k = i < j ? i * 1e4 + j : j * 1e4 + i; if (i === j || seen.has(k)) return; seen.add(k); const a = all[i], b = all[j], len = Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z), e = { a, b, len, deep: 2 - (a.rim || 0) - (b.rim || 0) }; links.push(e); a.near.push([j, e]); b.near.push([i, e]); };
+  all.forEach((p, i) => { const by = all.map((q, j) => [(p.x - q.x) ** 2 + (p.y - q.y) ** 2 + (p.z - q.z) ** 2, j]).sort((a, b) => a[0] - b[0]); for (let k = 1; k <= (p.skill ? 10 : 6); k++) join(i, by[k][1]); if (!p.skill && rnd() < .75) join(i, by[12 + (rnd() * 34 | 0)][1]); });
+  const at = new Map(all.map((p, i) => [p, i]));
+  /* shortest way through the network from one neuron to another */
+  function route(from, to) {
+    const dist = new Float64Array(all.length).fill(1e9), prev = [], open = new Set([at.get(from)]), end = at.get(to); dist[at.get(from)] = 0;
+    while (open.size) { let u = -1; open.forEach(i => { if (u < 0 || dist[i] < dist[u]) u = i; }); open.delete(u); if (u === end) break; all[u].near.forEach(([v, e]) => { if (all[v].skill && v !== end) return; const d = dist[u] + e.len ** 1.35; if (d < dist[v]) { dist[v] = d; prev[v] = u; open.add(v); } }); }
+    const path = [all[end]]; for (let u = end; prev[u] !== undefined; ) path.push(all[u = prev[u]]); return path.reverse();
+  }
+
+  const chips = names.map(name => { const b = el("button", "", name); b.type = "button"; $("uses").append(b); return { kind: "project", name, b, skills: cells.filter(p => p.uses.includes(name)) }; });
   SITE.orbits.forEach(([area, colour]) => { const l = el("li", "", area); l.style.setProperty("--c", colour); $("areas").append(l); });
   SITE.alsoUsed.forEach(([name, file]) => { const l = el("li"); l.append(logo(file), name); $("also").append(l); });
 
-  /* what is lit: a skill lights its projects, a project lights its skills */
+  /* what is lit: a skill lights its projects, a project makes its skills fire together */
+  let paths = [], burst = [], shown = null;
   function show() {
-    const s = peek || pin, go = $("foundGo"), join = a => a.length < 2 ? a[0] : a.slice(0, -1).join(", ") + " and " + a[a.length - 1];
-    planets.forEach(p => { p.on = s && (s === p || s.kind === "project" && s.skills.includes(p)); p.b.classList.toggle("on", !!p.on); p.b.setAttribute("aria-pressed", pin === p); });
+    const s = peek || pin, go = $("foundGo");
+    if (s !== shown) {
+      shown = s; paths = []; burst = []; glow = still ? 1 : 0;
+      if (s && s.kind === "project") { const mx = s.skills.reduce((a, p) => a + p.x, 0) / s.skills.length, my = s.skills.reduce((a, p) => a + p.y, 0) / s.skills.length, ring = [...s.skills].sort((a, b) => Math.atan2(a.y - my, a.x - mx) - Math.atan2(b.y - my, b.x - mx)); paths = s.paths ||= ring.map((p, i) => route(p, ring[(i + 1) % ring.length])).slice(0, ring.length < 3 ? 1 : ring.length); }
+      if (s && s.kind === "skill") { burst = s.burst ||= (() => { let edge = [at.get(s)]; const got = new Set(edge), out = []; for (let hop = 0; hop < 4; hop++) { const next = []; edge.forEach(i => all[i].near.forEach(([j, e]) => { if (!all[j].skill && !got.has(j)) { got.add(j); next.push(j); out.push([all[i], all[j], hop]); } })); edge = next; } return out; })(); }
+    }
+    cells.forEach(p => { p.on = s && (s === p || s.kind === "project" && s.skills.includes(p)); p.b.classList.toggle("on", !!p.on); p.b.setAttribute("aria-pressed", pin === p); });
     chips.forEach(p => { p.b.classList.toggle("on", !!s && (s === p || s.kind === "skill" && s.uses.includes(p.name))); p.b.setAttribute("aria-pressed", pin === p); });
     space.classList.toggle("lit", !!s);
-    $("found").textContent = !s ? "Pick a planet to see where I used it, or pick a project to light up its planets." : s.kind === "skill" ? `${s.name} is in ${join(s.uses)}.` : `${s.name} uses ${join(s.skills.map(p => p.name))}.`;
+    $("found").textContent = !s ? "Pick a neuron to see where I used it, or pick a project to make its neurons fire together." : says(s);
     const i = s && s.kind === "project" ? SITE.projects.findIndex(p => p.name === s.name) : -1, paper = s && s.kind === "project" && i < 0;
     go.hidden = i < 0 && !paper; go.textContent = paper ? "Read about it" : "See the project"; go.href = paper ? "#research" : "#projects"; go.onclick = i < 0 ? null : e => { e.preventDefault(); openProject(i); };
     if (still) frame(last);
   }
-  [...planets, ...chips].forEach(p => {
-    p.b.onclick = e => { e.stopPropagation(); pin = pin === p ? null : p; peek = null; show(); };
-    p.b.onpointerenter = e => { if (e.pointerType !== "mouse") return; over = p.kind === "skill"; peek = p; show(); };
+  [...cells, ...chips].forEach(p => {
+    p.b.onclick = e => { e.stopPropagation(); if (dragged) return; pin = pin === p ? null : p; peek = null; show(); };
+    p.b.onpointerenter = e => { if (e.pointerType !== "mouse" || dragX != null) return; over = p.kind === "skill"; peek = p; show(); };
     p.b.onpointerleave = () => { over = false; peek = null; show(); };
     p.b.onfocus = () => { over = p.kind === "skill" && p.b.matches(":focus-visible"); }; p.b.onblur = () => over = false;
   });
-  space.onclick = () => { pin = null; show(); };
+  space.onclick = () => { if (dragged) return; pin = null; show(); };
   $("hold").onclick = e => { e.stopPropagation(); held = !held; $("hold").textContent = held ? "Play" : "Pause"; }; $("hold").hidden = still;
+  /* drag sideways to look around it; it eases back afterwards */
+  space.addEventListener("pointerdown", e => { if (e.button || e.target === $("hold")) return; dragX = e.clientX - turn * 320; dragged = false; });
+  addEventListener("pointermove", e => { if (dragX == null) return; const t = (e.clientX - dragX) / 320; if (Math.abs(t - turn) > .02) dragged = true; if (dragged) { turn = Math.max(-1.1, Math.min(1.1, t)); if (still) frame(last); } });
+  const drop = () => { if (dragX == null) return; dragX = null; setTimeout(() => dragged = false, 40); }; addEventListener("pointerup", drop); addEventListener("pointercancel", drop);
 
-  /* globe texture: sea, land coloured by latitude, ice and a loose layer of cloud */
-  const TW = 720, TH = 360, land = new Uint8Array(TW * TH * 3), cloud = new Float32Array(TW * TH);
-  let ready = false, px, img;
-  { const seed = Array.from({ length: 4096 }, (_, i) => { const s = Math.sin(i * 127.1 + 11.7) * 43758.5453; return s - Math.floor(s); });
-    const noise = (x, y, wrap) => { const i = Math.floor(x), j = Math.floor(y), f = x - i, g = y - j, u = f * f * (3 - 2 * f), v = g * g * (3 - 2 * g), at = (a, b) => seed[((a % wrap + wrap) % wrap + b * 97) & 4095]; return (at(i, j) * (1 - u) + at(i + 1, j) * u) * (1 - v) + (at(i, j + 1) * (1 - u) + at(i + 1, j + 1) * u) * v; };
-    const fbm = (x, y, w) => { let s = 0, a = .5; for (let o = 0; o < 5; o++) { s += a * noise(x * w, y * w * .5, w); w *= 2; a *= .5; } return s; };
-    const mix = (a, b, t) => a.map((v, i) => v + (b[i] - v) * Math.max(0, Math.min(1, t))), ramp = (x, a, b) => Math.max(0, Math.min(1, (x - a) / (b - a))), pic = new Image();
-    pic.onload = () => {
-      const k = document.createElement("canvas"); k.width = TW; k.height = TH; const g = k.getContext("2d", { willReadFrequently: true }); g.drawImage(pic, 0, 0); const m = g.getImageData(0, 0, TW, TH).data, at = (x, y) => m[(Math.max(0, Math.min(TH - 1, y)) * TW + (x + TW) % TW) * 4];
-      for (let y = 0; y < TH; y++) for (let x = 0; x < TW; x++) {
-        const q = y * TW + x, lat = 90 - (y + .5) / 2, f = fbm(x / TW, y / TH, 10), w = fbm(x / TW + .3, y / TH * 1.6 + 3, 6);
-        let col, sum = 0; for (let b = -1; b < 2; b++) for (let a = -1; a < 2; a++) sum += at(x + a, y + b) * (a && b ? 1 : a || b ? 2 : 4);
-        const shore = sum / 4080, sea = mix(mix([9, 58, 128], [16, 92, 172], f * 1.4), [205, 226, 240], (lat - 80) / 5);
-        if (shore > .02) { col = mix([38, 112, 66], [196, 160, 98], 1.5 - Math.abs(lat - 24) / 11 + (f - .5) * 3 - 1.5 * ramp(x, 496, 530) * (1 - ramp(x, 600, 660)) - .7 * (1 - ramp(x, 310, 330))); col = mix(col, [92, 118, 82], (Math.abs(lat) - 45) / 18); col = mix(col, [232, 241, 248], (Math.abs(lat) - 66 + (f - .5) * 16) / 7); if (x > 210 && x < 325 && lat > 60) col = [230, 240, 248]; col = mix(sea, col, (shore - .2) / .6); }
-        else col = sea;
-        land.set(col, q * 3); cloud[q] = Math.max(0, Math.min(.8, (w - .5) * 4.2));
-      }
-      ready = true; frame(last);
-    };
-    pic.src = LAND;
-  }
-  /* for each pixel of the disc: which row and column of the texture it shows, and how bright it is */
-  function lens() {
-    const D = Math.min(devicePixelRatio || 1, 2), S = Math.round(R * 2 * D), tilt = -.41, ct = Math.cos(tilt), st = Math.sin(tilt); cv.width = cv.height = S; cv.style.width = cv.style.height = R * 2 + "px"; cv.style.left = cx - R + "px"; cv.style.top = cy - R + "px"; img = c.createImageData(S, S); px = [];
-    for (let j = 0; j < S; j++) for (let i = 0; i < S; i++) {
-      const x = (i + .5) / S * 2 - 1, y = 1 - (j + .5) / S * 2, r = Math.hypot(x, y); if (r > 1) continue;
-      const z = Math.sqrt(1 - r * r), X = x * ct + y * st, Y = -x * st + y * ct, Y2 = Y * .94 + z * .34, Z2 = z * .94 - Y * .34, rim = (1 - z) ** 2.6;
-      px.push((j * S + i) * 4, Math.min(TH - 1, Math.floor((.5 - Math.asin(Math.max(-1, Math.min(1, Y2))) / Math.PI) * TH)), Math.atan2(X, Z2) / TAU * TW, .5 + .62 * z + .16 * (y - x) * z, rim * .75, Math.min(1, (1 - r) * S / 2) * 255);
-    }
-    px = new Float32Array(px);
-  }
-  function globe(t) {
-    if (!ready) return; const d = img.data, turn = 537 - t * TW / 60, drift = turn - t * 1.6 + 9e3;
-    for (let k = 0; k < px.length; k += 6) {
-      const q = px[k], row = px[k + 1] * TW, u = px[k + 2], s = px[k + 3], rim = px[k + 4], v = ((u + turn) % TW + TW) % TW, i = v | 0, f = v - i, a = (row + i) * 3, b = (row + (i + 1) % TW) * 3, w = cloud[row + Math.floor(u + drift) % TW];
-      d[q] = ((land[a] * (1 - f) + land[b] * f) * (1 - w) + 240 * w) * s * (1 - rim) + 110 * rim; d[q + 1] = ((land[a + 1] * (1 - f) + land[b + 1] * f) * (1 - w) + 246 * w) * s * (1 - rim) + 190 * rim; d[q + 2] = ((land[a + 2] * (1 - f) + land[b + 2] * f) * (1 - w) + 255 * w) * s * (1 - rim) + 255 * rim; d[q + 3] = px[k + 5];
-    }
-    c.putImageData(img, 0, 0);
-    /* the pin stays on Rajshahi, 24.4 N 88.6 E, and hides while that side is turned away */
-    const la = .4258, lo = ((537.2 - turn) / TW) * TAU, X = Math.cos(la) * Math.sin(lo), Y2 = Math.sin(la), Z2 = Math.cos(la) * Math.cos(lo), Y = Y2 * .94 - Z2 * .34, z = Z2 * .94 + Y2 * .34, ct = Math.cos(-.41), st = Math.sin(-.41);
-    pin2.style.transform = `translate(${(cx + (X * ct - Y * st) * R).toFixed(1)}px,${(cy - (X * st + Y * ct) * R).toFixed(1)}px) scale(${(.7 + .3 * Math.max(0, z)).toFixed(3)})`; pin2.style.opacity = Math.max(0, Math.min(1, z * 5 - .4)).toFixed(2);
-    /* the GitHub moon: a small, quick, tilted orbit close to the globe */
-    const q = t * TAU / 22 + 2.4, mz = Math.sin(q), mu = Math.cos(q) * R * 1.42, mv = mz * R * .34;
-    moon.style.transform = `translate(${(cx + mu * .93 + mv * .36).toFixed(1)}px,${(cy - mu * .36 + mv * .93).toFixed(1)}px) scale(${(.86 + mz * .16).toFixed(3)})`; moon.style.zIndex = mz > 0 ? 56 : 45;
-  }
-  let link;
+  /* idle signals wander from neuron to neuron */
+  const sparks = Array.from({ length: 26 }, () => ({ i: rnd() * all.length | 0, t: rnd() })); sparks.forEach(s => s.step = all[s.i].near[0]);
+  const put = (p, cs, sn) => { const x = p.x - CX, z = p.z * cs - x * sn, k = 1 / (1 - z * .16); p.sx = cx + (x * cs + p.z * sn) * S * k; p.sy = cy - (p.y - CY) * S * tall * k; p.sz = z; p.sk = k; };
   function layout() {
-    W = space.clientWidth; H = space.clientHeight; if (!W) return; const slim = W < 700; cx = W / 2; cy = H / 2;
-    RX = slim ? W / 2 - 30 : Math.min(W / 2 - 62, 500); ratio = slim ? Math.min(1.75, (H / 2 - 48) / RX) : Math.min(W < 1000 ? .7 : .5, (H / 2 - 62) / RX); rot = slim ? 0 : -.1; R = slim ? 42 : Math.min(92, RX * .19); space.style.setProperty("--r", R + "px");
-    let s = ""; for (let i = 0; i < 90; i++) { const r = k => { const v = Math.sin(i * 91.7 + k * 37.3) * 9871.13; return v - Math.floor(v); }; s += `<circle class="star" cx="${r(1) * W}" cy="${r(2) * H}" r="${.4 + r(3) ** 4 * 1.2}" opacity="${.2 + r(4) * .5}"/>`; }
-    svg.innerHTML = s + K.map((k, i) => `<ellipse cx="${cx}" cy="${cy}" rx="${RX * k}" ry="${RX * k * ratio}" transform="rotate(${rot * 180 / Math.PI} ${cx} ${cy})"/>`).join("") + "<path/>"; link = svg.lastChild; svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
-    planets.forEach(p => { p.d = (slim ? 20 : 31) + Math.sqrt(p.many) * (slim ? 6 : 10); p.ball.style.width = p.ball.style.height = p.d + "px"; p.face.style.width = p.d * (p.face.children.length > 1 ? .82 : .61) + "px"; p.tw = p.tag.offsetWidth; p.th = p.tag.offsetHeight; });
-    lens(); frame(last);
+    W = space.clientWidth; H = space.clientHeight; if (!W) return; const slim = W < 700; cx = W / 2; tall = slim ? 1.3 : 1; S = Math.min((W - (slim ? 14 : 60)) / 2.5, (H - 30) / 1.84 / tall); cy = H / 2 - (slim ? 4 : 2);
+    D = Math.min(devicePixelRatio || 1, 2); cv.width = W * D; cv.height = H * D;
+    cells.forEach(p => { p.d = (slim ? 17 : 31) + Math.sqrt(p.many) * (slim ? 5.5 : 9); p.ball.style.width = p.ball.style.height = p.d + "px"; p.face.style.width = p.d * (p.face.children.length > 1 ? .82 : .61) + "px"; p.tw = p.tag.offsetWidth; p.th = p.tag.offsetHeight; });
+    /* keep room for the longest sentence, so the buttons below never move */
+    const box = $("found").parentNode, test = box.cloneNode(true), [text, link] = test.children; test.style.cssText = `position:absolute;visibility:hidden;min-height:0;margin:0;width:${box.offsetWidth}px`; test.querySelectorAll("[id]").forEach(e => e.removeAttribute("id")); text.removeAttribute("role"); link.hidden = false; link.textContent = "See the project"; box.after(test);
+    box.style.minHeight = Math.max(...chips.map(s => { text.textContent = says(s); return test.offsetHeight; })) + "px"; test.remove();
+    frame(last);
   }
+  const line = (a, b) => { c.moveTo(a.sx, a.sy); c.lineTo(b.sx, b.sy); };
   function frame(ms) {
-    const dt = Math.min(.05, Math.max(0, (ms - last) / 1000)); last = ms; speed += ((over || held ? 0 : 1) - speed) * .12; if (!still) clock += dt * speed;
-    if (!W) return; const cr = Math.cos(rot), sr = Math.sin(rot);
-    planets.forEach(p => {
-      const a = p.a + clock * TAU / PERIOD[p.o], k = RX * K[p.o], u = Math.cos(a) * k, v = Math.sin(a) * k * ratio, near = (Math.sin(a) + 1) / 2;
-      p.x = cx + u * cr - v * sr; p.y = cy + u * sr + v * cr; p.near = near; p.s = .8 + near * .26; p.ang = a;
-      p.b.style.transform = `translate(${p.x.toFixed(1)}px,${p.y.toFixed(1)}px)`;
-      /* the bright side always faces the globe */
-      p.ball.style.transform = `translate(-50%,-50%) scale(${p.s.toFixed(3)}) rotate(${(Math.atan2(cy - p.y, cx - p.x) + Math.PI / 2).toFixed(3)}rad)`; p.face.style.transform = `translate(-50%,-50%) scale(${p.s.toFixed(3)})`; p.tag.style.transform = p.up ? `translate(-50%,calc(-100% - ${(p.d * p.s / 2 + 3).toFixed(1)}px))` : `translate(-50%,${(p.d * p.s / 2 + 4).toFixed(1)}px)`;
-      const z = Math.round(near * 40) + (near > .5 ? 60 : 0) + (p.on ? 200 : 0); if (z !== p.z) p.b.style.zIndex = p.z = z;
+    const dt = Math.min(.05, Math.max(0, (ms - last) / 1000)); last = ms; speed += ((over || held ? 0 : 1) - speed) * .12; if (!still) clock += dt * speed; if (!W) return;
+    if (dragX == null) turn = Math.abs(turn) < .004 ? 0 : turn * Math.exp(-dt * 1.4); glow = Math.min(1, glow + dt * 1.6);
+    const yaw = Math.sin(clock * .26) * .3 + turn, cs = Math.cos(yaw), sn = Math.sin(yaw), dark = !isLight(), lit = !!shown, T = ms / 1000;
+    all.forEach(p => put(p, cs, sn));
+    c.setTransform(D, 0, 0, D, 0, 0); c.clearRect(0, 0, W, H); c.globalCompositeOperation = dark ? "lighter" : "source-over"; c.lineCap = "round";
+    /* fibres, grouped by depth so each group is one stroke */
+    const INK = dark ? ["48,104,238", "38,150,214", "48,200,176"] : ["24,84,190", "14,112,170", "10,130,110"], groups = Array.from({ length: 15 }, () => []);
+    links.forEach(e => { const z = (e.a.sz + e.b.sz) / 2; groups[e.deep * 5 + Math.max(0, Math.min(4, (z + .8) / 1.6 * 5 | 0))].push(e); });
+    groups.forEach((g, i) => { if (!g.length) return; const near = i % 5 / 4; c.beginPath(); g.forEach(e => line(e.a, e.b)); c.strokeStyle = `rgba(${INK[i / 5 | 0]},${((.16 + near * .46) * (lit ? .36 : 1)).toFixed(3)})`; c.lineWidth = .6 + near * .5; c.stroke(); });
+    const DOT = dark ? ["255,226,120", "110,220,255", "255,92,84"] : ["196,130,0", "0,120,190", "206,48,44"];
+    for (let h = 0; h < 3; h++) for (let b = 0; b < 3; b++) { c.beginPath(); pts.forEach(p => { if (p.hue !== h || Math.max(0, Math.min(2, (p.sz + .8) / 1.6 * 3 | 0)) !== b) return; const r = p.r * p.sk * (.75 + b * .3) * (S > 200 ? 1 : .72); c.moveTo(p.sx + r, p.sy); c.arc(p.sx, p.sy, r, 0, TAU); }); c.fillStyle = `rgba(${DOT[h]},${((.5 + b * .25) * (lit ? .45 : 1)).toFixed(2)})`; c.fill(); }
+    const spark = (x, y, r, rgb, a) => { const g = c.createRadialGradient(x, y, 0, x, y, r); g.addColorStop(0, `rgba(${dark ? "255,255,255" : rgb},${a})`); g.addColorStop(.3, `rgba(${rgb},${a * .7})`); g.addColorStop(1, `rgba(${rgb},0)`); c.fillStyle = g; c.beginPath(); c.arc(x, y, r, 0, TAU); c.fill(); };
+    if (!lit) sparks.forEach(s => { s.t += dt * speed / Math.max(.12, s.step[1].len) * .42; if (s.t >= 1) { s.i = s.step[0]; s.t = 0; const o = all[s.i].near; s.step = o[Math.random() * o.length | 0]; } const a = all[s.i], b = all[s.step[0]]; spark(a.sx + (b.sx - a.sx) * s.t, a.sy + (b.sy - a.sy) * s.t, S > 200 ? 7 : 5, DOT[a.hue], .8); });
+    /* a chosen skill sends a wave out through its neighbours */
+    if (burst.length) { const rgb = shown.colour.match(/\w\w/g).map(v => parseInt(v, 16)).join(); for (let hop = 0; hop < 4; hop++) { const grow = Math.max(0, Math.min(1, glow * 5 - hop)); if (!grow) continue; c.beginPath(); burst.forEach(([a, b, h]) => { if (h === hop) { c.moveTo(a.sx, a.sy); c.lineTo(a.sx + (b.sx - a.sx) * grow, a.sy + (b.sy - a.sy) * grow); } }); c.strokeStyle = `rgba(${rgb},${(.95 - hop * .2) * (.8 + .2 * Math.sin(T * 4 - hop))})`; c.lineWidth = 2 - hop * .32; c.stroke(); } burst.forEach(([, b, h]) => { if (glow * 5 > h + 1) spark(b.sx, b.sy, 6 - h, rgb, .8 - h * .15); }); }
+    /* a chosen project fires along the shortest fibres between its skills */
+    if (paths.length) { const rgb = dark ? "74,178,255" : "0,104,206"; [[7, .16], [2.2, .95]].forEach(([w, a]) => { c.beginPath(); paths.forEach(p => p.forEach((q, i) => i ? c.lineTo(q.sx, q.sy) : c.moveTo(q.sx, q.sy))); c.lineWidth = w; c.lineJoin = "round"; c.strokeStyle = `rgba(${rgb},${a * glow})`; c.stroke(); });
+      paths.forEach((p, k) => { const seg = p.length - 1; if (seg < 1) return; for (let m = 0; m < 2; m++) { const f = ((T * .5 + k * .37 + m / 2) % 1) * seg, i = f | 0, a = p[i], b = p[i + 1]; spark(a.sx + (b.sx - a.sx) * (f - i), a.sy + (b.sy - a.sy) * (f - i), 11, dark ? "150,215,255" : rgb, glow); } p.forEach(q => { if (!q.skill) spark(q.sx, q.sy, 6, rgb, glow * .9); }); }); }
+    c.globalCompositeOperation = "source-over";
+    /* the skills themselves */
+    cells.forEach(p => {
+      p.near01 = (p.sz + 1) / 2; p.s = .82 + p.near01 * .22; p.b.style.transform = `translate(${p.sx.toFixed(1)}px,${p.sy.toFixed(1)}px)`; const k = `translate(-50%,-50%) scale(${p.s.toFixed(3)})`; p.ball.style.transform = p.face.style.transform = k;
+      p.tag.style.transform = p.up ? `translate(-50%,calc(-100% - ${(p.d * p.s / 2 + 3).toFixed(1)}px))` : `translate(-50%,${(p.d * p.s / 2 + 4).toFixed(1)}px)`;
+      const z = Math.round(p.near01 * 90) + (p.on ? 200 : 0); if (z !== p.zi) p.b.style.zIndex = p.zi = z;
     });
-    /* where names would collide, the nearer or busier planet keeps its name */
-    if (n++ % 6 === 0 || still) { const kept = [], hit = (a, b) => a[0] < b[2] && a[2] > b[0] && a[1] < b[3] && a[3] > b[1];
-      [...planets].sort((a, b) => (b.on ? 9 : 0) + b.many * .3 + b.near + (b.said ? .4 : 0) - (a.on ? 9 : 0) - a.many * .3 - a.near - (a.said ? .4 : 0)).forEach(p => {
-        const ball = q => { const r = q.d * q.s / 2 - 1; return [q.x - r, q.y - r, q.x + r, q.y + r]; };
-        const at = up => { const top = up ? p.y - p.d * p.s / 2 - 3 - p.th : p.y + p.d * p.s / 2 + 4; return [p.x - p.tw / 2 - 2, top, p.x + p.tw / 2 + 2, top + p.th]; };
-        const free = box => { const gx = Math.max(box[0], Math.min(cx, box[2])) - cx, gy = Math.max(box[1], Math.min(cy, box[3])) - cy; return box[0] > 0 && box[2] < W && !(p.near < .5 && Math.hypot(gx, gy) < R + 3) && !kept.some(k => hit(box, k)) && !planets.some(q => q !== p && hit(box, ball(q))); };
-        /* below if it fits, else above; stay on the same side while it still fits */
-        const side = [!!p.up, !p.up].find(s => free(at(s))); if (side !== undefined) p.up = side;
-        p.said = side !== undefined || !!p.on; if (p.said) kept.push(at(p.up)); p.b.classList.toggle("hush", !p.said);
+    /* where names would collide, the busier or nearer neuron keeps its name */
+    if (n++ % 6 === 0 || still) { const kept = [], hit = (a, b) => a[0] < b[2] && a[2] > b[0] && a[1] < b[3] && a[3] > b[1], ball = q => { const r = q.d * q.s / 2 - 1; return [q.sx - r, q.sy - r, q.sx + r, q.sy + r]; }, rank = p => (p.on ? 9 : 0) + p.many * .3 + p.near01 + (p.said ? .5 : 0);
+      [...cells].sort((a, b) => rank(b) - rank(a)).forEach(p => {
+        const at = up => { const top = up ? p.sy - p.d * p.s / 2 - 3 - p.th : p.sy + p.d * p.s / 2 + 4; return [p.sx - p.tw / 2 - 2, top, p.sx + p.tw / 2 + 2, top + p.th]; };
+        const free = box => box[0] > 0 && box[2] < W && !kept.some(k => hit(box, k)) && !cells.some(q => q !== p && hit(box, ball(q)));
+        const side = [!!p.up, !p.up].find(s => free(at(s))); if (side !== undefined) p.up = side; p.said = side !== undefined || !!p.on; if (p.said) kept.push(at(p.up)); p.b.classList.toggle("hush", !p.said);
       }); }
-    const s = peek || pin, lit = s && s.kind === "project" ? s.skills.map(p => [Math.atan2(p.y - cy, p.x - cx), p]).sort((a, b) => a[0] - b[0]).map(q => q[1]) : [];
-    link.setAttribute("d", lit.length > 1 ? "M" + lit.map(p => p.x.toFixed(1) + " " + p.y.toFixed(1)).join("L") + (lit.length > 2 ? "Z" : "") : "");
-    globe(clock);
   }
-  new ResizeObserver(layout).observe(space); show(); document.fonts?.ready.then(layout);
+  new ResizeObserver(layout).observe(space); show(); document.fonts?.ready.then(layout); if (still) addEventListener("modechange", () => frame(last));
   if (!still) whileVisible(space, frame);
 }
 

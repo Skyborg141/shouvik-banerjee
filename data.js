@@ -6,9 +6,9 @@ const SITE = {
   /* Scrolling banner */
   ticker: ["Full-stack developer", "AI and machine learning", "Breaks things on purpose", "Builds games too", "Rajshahi, Bangladesh"],
 
-  /* The planets around the globe. One orbit per area: [area, colour, [[skill, [projects that use it], logo], ...]].
+  /* The neurons in the brain. One region per area: [area, colour, [[skill, [projects that use it], logo], ...]].
      Logos are files in img/tech.
-     A planet grows with the number of projects. Project names must match "projects" or "papers" below. */
+     A neuron grows with the number of projects. Project names must match "projects" or "papers" below. */
   orbits: [
     ["Languages", "#d9861f", [
       ["Python", ["Quattro AI", "Varisight", "Wave Equation Simulator", "Heart Disease Prediction", "Attn-GAN", "Bangla sentiment"], "python"],

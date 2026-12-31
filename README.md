@@ -1,6 +1,6 @@
 # Shouvik Banerjee
 
-My portfolio: projects, research, skills in orbit and live GitHub activity.
+My portfolio: projects, research, skills as a neural network and live GitHub activity.
 
 **Live:** https://shouvik-banerjee.vercel.app
 
@@ -12,11 +12,10 @@ There is no build step. Open `index.html` in a browser, or serve the folder with
 
 | File | What's in it |
 | --- | --- |
-| `data.js` | Projects, skill planets, scrolling banner and the "Ask Shouvik" answers |
+| `data.js` | Projects, skill neurons, scrolling banner and the "Ask Shouvik" answers |
 | `index.html` | Intro, story, research and contact text |
 | `style.css` | Colours (at the top) and layout |
-| `main.js` | The 3D knot, skill orbit, moving project ring, dock, glass, GitHub data and chat |
-| `globe.js` | The land outline for the globe |
+| `main.js` | The 3D knot, skill brain, moving project ring, dock, glass, GitHub data and chat |
 | `img/` | Portrait and project screenshots |
 | `img/tech/` | Technology logos, with their licences |
 
