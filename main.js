@@ -74,7 +74,7 @@ if (!still) { document.documentElement.classList.add("js"); const seen = new Int
 /* ---------- skill brain: a neural network with skills as neurons ---------- */
 {
   const space = $("space"), cv = $("brain"), c = cv.getContext("2d"), TAU = Math.PI * 2, CX = -.03, CY = -.1;
-  const names = [...SITE.projects.map(p => p.name), ...SITE.papers], list = a => a.length < 2 ? a[0] : a.slice(0, -1).join(", ") + " and " + a[a.length - 1], says = s => s.kind === "skill" ? `${s.name} is in ${list(s.uses)}.` : `${s.name} uses ${list(s.skills.map(p => p.name))}.`;
+  const names = [...SITE.projects.map(p => p.name), ...SITE.papers], list = a => a.length < 2 ? a[0] : a.slice(0, -1).join(", ") + " and " + a[a.length - 1], says = s => s.kind === "skill" ? s.many ? `${s.name} is in ${list(s.uses)}.` : s.note || `I've worked with ${s.name}, but not in a project on this page.` : `${s.name} uses ${list(s.skills.map(p => p.name))}.`;
   let W, H, cx, cy, S, tall, D, speed = 1, over = false, held = false, last = 0, clock = 0, n = 0, pin = null, peek = null, turn = 0, spin = 0, dragX = null, dragged = false, glow = 0;
   let r0 = 7; const rnd = () => (r0 = r0 * 16807 % 2147483647) / 2147483647;
 
@@ -91,19 +91,19 @@ if (!still) { document.documentElement.classList.add("js"); const seen = new Int
   pts.forEach(p => { const r = rnd(); p.hue = r < .56 ? 0 : r < .84 ? 1 : 2; p.r = 1 + rnd() * 1.3; p.beat = rnd() * TAU; });
 
   /* skills sit on the near side, one region per area, pushed apart until none touch */
-  const HOME = [[-.8, .06], [-.12, .42], [-.14, -.28], [.66, .02]];
+  const HOME = [[-.84, .04], [-.14, .46], [-.24, -.24], [.66, .14], [.68, -.52]];
   const logo = file => { const i = el("img"); i.src = `img/tech/${file}.svg`; i.alt = ""; i.draggable = false; if (["express", "threejs", "flask", "github", "ollama", "linux"].includes(file)) i.className = "ink"; return i; };
-  const cells = SITE.orbits.flatMap(([area, colour, list], o) => list.map(([name, uses, files], i) => {
+  const cells = SITE.orbits.flatMap(([area, colour, list], o) => list.map(([name, uses, files, note], i) => {
     const b = el("button", "cell"), ball = el("i"), face = el("em"), tag = el("span", "", name), many = uses.length, a = i / list.length * TAU + o;
-    b.type = "button"; b.style.setProperty("--c", colour); b.setAttribute("aria-label", `${name}, used in ${many} project${many > 1 ? "s" : ""}`); face.append(...files.split(" ").map(logo)); b.append(ball, face, tag); space.append(b);
-    return { kind: "skill", name, uses, colour, o, x: HOME[o][0] + Math.cos(a) * .16, y: HOME[o][1] + Math.sin(a) * .13, z: 0, b, ball, face, tag, many };
+    b.type = "button"; b.style.setProperty("--c", colour); b.setAttribute("aria-label", many ? `${name}, used in ${many} project${many > 1 ? "s" : ""}` : name); face.append(...files.split(" ").map(logo)); b.append(ball, face, tag); space.append(b);
+    return { kind: "skill", name, uses, note, colour, o, x: HOME[o][0] + Math.cos(a) * .16, y: HOME[o][1] + Math.sin(a) * .13, z: 0, b, ball, face, tag, many };
   }));
-  for (let k = 0; k < 500; k++) {
+  for (let k = 0; k < 700; k++) {
     cells.forEach(p => { p.x += (HOME[p.o][0] - p.x) * .006; p.y += (HOME[p.o][1] - p.y) * .006; });
-    cells.forEach((p, i) => cells.forEach((q, j) => { if (j <= i) return; const dx = q.x - p.x, dy = (q.y - p.y) * 1.02, d = Math.hypot(dx, dy) || .01, need = .285 + (p.many + q.many) * .006 + (p.o === q.o ? 0 : .012); if (d < need) { const f = (need - d) / d * .3; p.x -= dx * f; p.y -= dy * f; q.x += dx * f; q.y += dy * f; } }));
+    cells.forEach((p, i) => cells.forEach((q, j) => { if (j <= i) return; const dx = q.x - p.x, dy = (q.y - p.y) * 1.02, d = Math.hypot(dx, dy) || .01, need = .238 + (p.many + q.many) * .006 + (p.o === q.o ? 0 : .01); if (d < need) { const f = (need - d) / d * .3; p.x -= dx * f; p.y -= dy * f; q.x += dx * f; q.y += dy * f; } }));
     cells.forEach(p => { for (let g = 0; g < 6 && !LOBES.some((l, i) => i !== 2 && i !== 4 && depth(p.x, p.y, l[2], l, i) < .87); g++) { p.x += (CX - p.x) * .03; p.y += (.02 - p.y) * .03; } });
   }
-  cells.forEach(p => { const e = 1 - depth(p.x, p.y, 0, LOBES[0], 0) ** 2; p.z = Math.max(.3, .8 * Math.sqrt(Math.max(0, e))) * .8; p.skill = true; p.hue = 1; });
+  cells.forEach(p => { p.z = Math.max(.3, ...[0, 3].map(i => LOBES[i][5] * Math.sqrt(Math.max(0, 1 - depth(p.x, p.y, LOBES[i][2], LOBES[i], i) ** 2)))) * .8; p.skill = true; p.hue = 1; });
 
   /* wire each point to its nearest neighbours, plus a few long fibres */
   const all = [...pts, ...cells], links = [], seen = new Set();
@@ -120,7 +120,6 @@ if (!still) { document.documentElement.classList.add("js"); const seen = new Int
 
   const chips = names.map(name => { const b = el("button", "", name); b.type = "button"; $("uses").append(b); return { kind: "project", name, b, skills: cells.filter(p => p.uses.includes(name)) }; });
   SITE.orbits.forEach(([area, colour]) => { const l = el("li", "", area); l.style.setProperty("--c", colour); $("areas").append(l); });
-  SITE.alsoUsed.forEach(([name, file]) => { const l = el("li"); l.append(logo(file), name); $("also").append(l); });
 
   /* what is lit: a skill lights its projects, a project makes its skills fire together */
   let paths = [], burst = [], shown = null;
@@ -156,12 +155,12 @@ if (!still) { document.documentElement.classList.add("js"); const seen = new Int
   const sparks = Array.from({ length: 26 }, () => ({ i: rnd() * all.length | 0, t: rnd() })); sparks.forEach(s => s.step = all[s.i].near[0]);
   const put = (p, cs, sn) => { const x = p.x - CX, z = p.z * cs - x * sn, k = 1 / (1 - z * .16); p.sx = cx + (x * cs + p.z * sn) * S * k; p.sy = cy - (p.y - CY) * S * tall * k; p.sz = z; p.sk = k; };
   function layout() {
-    W = space.clientWidth; H = space.clientHeight; if (!W) return; const slim = W < 700; cx = W / 2; tall = slim ? 1.3 : 1; S = Math.min((W - (slim ? 14 : 60)) / 2.5, (H - 30) / 1.84 / tall); cy = H / 2 - (slim ? 4 : 2);
+    W = space.clientWidth; H = space.clientHeight; if (!W) return; const slim = W < 700; cx = W / 2; tall = slim ? 1.55 : 1; S = Math.min((W - (slim ? 14 : 60)) / 2.5, (H - 30) / 1.84 / tall); cy = H / 2 - (slim ? 4 : 2);
     D = Math.min(devicePixelRatio || 1, 2); cv.width = W * D; cv.height = H * D;
-    cells.forEach(p => { p.d = (slim ? 17 : 31) + Math.sqrt(p.many) * (slim ? 5.5 : 9); p.ball.style.width = p.ball.style.height = p.d + "px"; p.face.style.width = p.d * (p.face.children.length > 1 ? .82 : .61) + "px"; p.tw = p.tag.offsetWidth; p.th = p.tag.offsetHeight; });
+    cells.forEach(p => { p.d = (slim ? 17 : 29) + Math.sqrt(p.many) * (slim ? 5 : 9); p.ball.style.width = p.ball.style.height = p.d + "px"; p.face.style.width = p.d * (p.face.children.length > 1 ? .82 : .61) + "px"; p.tw = p.tag.offsetWidth; p.th = p.tag.offsetHeight; });
     /* keep room for the longest sentence, so the buttons below never move */
     const box = $("found").parentNode, test = box.cloneNode(true), [text, link] = test.children; test.style.cssText = `position:absolute;visibility:hidden;min-height:0;margin:0;width:${box.offsetWidth}px`; test.querySelectorAll("[id]").forEach(e => e.removeAttribute("id")); text.removeAttribute("role"); link.hidden = false; link.textContent = "See the project"; box.after(test);
-    box.style.minHeight = Math.max(...chips.map(s => { text.textContent = says(s); return test.offsetHeight; })) + "px"; test.remove();
+    box.style.minHeight = Math.max(...[...chips, ...cells].map(s => { text.textContent = says(s); return test.offsetHeight; })) + "px"; test.remove();
     frame(last);
   }
   const line = (a, b) => { c.moveTo(a.sx, a.sy); c.lineTo(b.sx, b.sy); };
