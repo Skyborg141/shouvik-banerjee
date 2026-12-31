@@ -75,7 +75,8 @@ if (!still) { document.documentElement.classList.add("js"); const seen = new Int
 {
   const space = $("space"), cv = $("brain"), c = cv.getContext("2d"), TAU = Math.PI * 2, CX = -.03, CY = -.1;
   const names = [...SITE.projects.map(p => p.name), ...SITE.papers], list = a => a.length < 2 ? a[0] : a.slice(0, -1).join(", ") + " and " + a[a.length - 1], says = s => s.kind === "skill" ? s.many ? `${s.name} is in ${list(s.uses)}.` : s.note || `I've worked with ${s.name}, but not in a project on this page.` : `${s.name} uses ${list(s.skills.map(p => p.name))}.`;
-  let W, H, cx, cy, S, tall, D, speed = 1, over = false, held = false, last = 0, clock = 0, n = 0, pin = null, peek = null, turn = 0, spin = 0, dragX = null, dragged = false, glow = 0;
+  const HINT = "Drag the brain to turn it. Pick a neuron to see where I used it, or pick a project to make its neurons fire together.";
+  let W, H, cx, cy, S, tall, D, speed = 1, over = false, held = false, last = 0, clock = 0, n = 0, pin = null, peek = null, yaw = 0, push = 0, goal = null, dragX = null, lastX = 0, dragged = false, glow = 0;
   let r0 = 7; const rnd = () => (r0 = r0 * 16807 % 2147483647) / 2147483647;
 
   /* the shape, front on the left: cerebrum, two temporal lobes, cerebellum and stem, as [x, y, z, rx, ry, rz, points] */
@@ -90,20 +91,20 @@ if (!still) { document.documentElement.classList.add("js"); const seen = new Int
   for (let k = 0; k < 210;) { const x = rnd() * 2.2 - 1.1, y = rnd() * 1.5 - .85, z = rnd() * 1.4 - .7; if (inside(x, y, z, -1, .86)) { pts.push({ x, y, z, rim: 0 }); k++; } }
   pts.forEach(p => { const r = rnd(); p.hue = r < .56 ? 0 : r < .84 ? 1 : 2; p.r = 1 + rnd() * 1.3; p.beat = rnd() * TAU; });
 
-  /* skills sit on the near side, one region per area, pushed apart until none touch */
+  /* skills sit on both halves, each area shared between them, pushed apart until none touch */
   const HOME = [[-.84, .04], [-.14, .46], [-.24, -.24], [.66, .14], [.68, -.52]];
   const logo = file => { const i = el("img"); i.src = `img/tech/${file}.svg`; i.alt = ""; i.draggable = false; if (["express", "threejs", "flask", "github", "ollama", "linux"].includes(file)) i.className = "ink"; return i; };
   const cells = SITE.orbits.flatMap(([area, colour, list], o) => list.map(([name, uses, files, note], i) => {
     const b = el("button", "cell"), ball = el("i"), face = el("em"), tag = el("span", "", name), many = uses.length, a = i / list.length * TAU + o;
     b.type = "button"; b.style.setProperty("--c", colour); b.setAttribute("aria-label", many ? `${name}, used in ${many} project${many > 1 ? "s" : ""}` : name); face.append(...files.split(" ").map(logo)); b.append(ball, face, tag); space.append(b);
-    return { kind: "skill", name, uses, note, colour, o, x: HOME[o][0] + Math.cos(a) * .16, y: HOME[o][1] + Math.sin(a) * .13, z: 0, b, ball, face, tag, many };
+    return { kind: "skill", name, uses, note, colour, o, side: (i + o) % 2 ? -1 : 1, x: HOME[o][0] + Math.cos(a) * .16, y: HOME[o][1] + Math.sin(a) * .13, z: 0, b, ball, face, tag, many };
   }));
   for (let k = 0; k < 700; k++) {
     cells.forEach(p => { p.x += (HOME[p.o][0] - p.x) * .006; p.y += (HOME[p.o][1] - p.y) * .006; });
-    cells.forEach((p, i) => cells.forEach((q, j) => { if (j <= i) return; const dx = q.x - p.x, dy = (q.y - p.y) * 1.02, d = Math.hypot(dx, dy) || .01, need = .238 + (p.many + q.many) * .006 + (p.o === q.o ? 0 : .01); if (d < need) { const f = (need - d) / d * .3; p.x -= dx * f; p.y -= dy * f; q.x += dx * f; q.y += dy * f; } }));
+    cells.forEach((p, i) => cells.forEach((q, j) => { if (j <= i || p.side !== q.side) return; const dx = q.x - p.x, dy = (q.y - p.y) * 1.02, d = Math.hypot(dx, dy) || .01, need = .3 + (p.many + q.many) * .006 + (p.o === q.o ? 0 : .01); if (d < need) { const f = (need - d) / d * .3; p.x -= dx * f; p.y -= dy * f; q.x += dx * f; q.y += dy * f; } }));
     cells.forEach(p => { for (let g = 0; g < 6 && !LOBES.some((l, i) => i !== 2 && i !== 4 && depth(p.x, p.y, l[2], l, i) < .87); g++) { p.x += (CX - p.x) * .03; p.y += (.02 - p.y) * .03; } });
   }
-  cells.forEach(p => { p.z = Math.max(.3, ...[0, 3].map(i => LOBES[i][5] * Math.sqrt(Math.max(0, 1 - depth(p.x, p.y, LOBES[i][2], LOBES[i], i) ** 2)))) * .8; p.skill = true; p.hue = 1; });
+  cells.forEach(p => { p.z = Math.max(.3, ...[0, 3].map(i => LOBES[i][5] * Math.sqrt(Math.max(0, 1 - depth(p.x, p.y, LOBES[i][2], LOBES[i], i) ** 2)))) * .93 * p.side; p.skill = true; p.hue = 1; });
 
   /* wire each point to its nearest neighbours, plus a few long fibres */
   const all = [...pts, ...cells], links = [], seen = new Set();
@@ -133,7 +134,7 @@ if (!still) { document.documentElement.classList.add("js"); const seen = new Int
     cells.forEach(p => { p.on = s && (s === p || s.kind === "project" && s.skills.includes(p)); p.b.classList.toggle("on", !!p.on); p.b.setAttribute("aria-pressed", pin === p); });
     chips.forEach(p => { p.b.classList.toggle("on", !!s && (s === p || s.kind === "skill" && s.uses.includes(p.name))); p.b.setAttribute("aria-pressed", pin === p); });
     space.classList.toggle("lit", !!s);
-    $("found").textContent = !s ? "Pick a neuron to see where I used it, or pick a project to make its neurons fire together." : says(s);
+    $("found").textContent = !s ? HINT : says(s);
     const i = s && s.kind === "project" ? SITE.projects.findIndex(p => p.name === s.name) : -1, paper = s && s.kind === "project" && i < 0;
     go.hidden = i < 0 && !paper; go.textContent = paper ? "Read about it" : "See the project"; go.href = paper ? "#research" : "#projects"; go.onclick = i < 0 ? null : e => { e.preventDefault(); openProject(i); };
     if (still) frame(last);
@@ -142,14 +143,14 @@ if (!still) { document.documentElement.classList.add("js"); const seen = new Int
     p.b.onclick = e => { e.stopPropagation(); if (dragged) return; pin = pin === p ? null : p; peek = null; show(); };
     p.b.onpointerenter = e => { if (e.pointerType !== "mouse" || dragX != null) return; over = p.kind === "skill"; peek = p; show(); };
     p.b.onpointerleave = () => { over = false; peek = null; show(); };
-    p.b.onfocus = () => { over = p.kind === "skill" && p.b.matches(":focus-visible"); }; p.b.onblur = () => over = false;
+    p.b.onfocus = () => { over = p.kind === "skill" && p.b.matches(":focus-visible"); if (over && p.sz < 0) { goal = yaw + Math.PI; if (still) { yaw = goal; goal = null; frame(last); } } }; p.b.onblur = () => over = false;
   });
   space.onclick = () => { if (dragged) return; pin = null; show(); };
   $("hold").onclick = e => { e.stopPropagation(); held = !held; $("hold").textContent = held ? "Play" : "Pause"; }; $("hold").hidden = still;
-  /* drag sideways to look around it; it eases back afterwards */
-  space.addEventListener("pointerdown", e => { if (e.button || e.target === $("hold")) return; dragX = e.clientX - turn * 320; dragged = false; });
-  addEventListener("pointermove", e => { if (dragX == null) return; const t = (e.clientX - dragX) / 320; if (Math.abs(t - turn) > .02) dragged = true; if (dragged) { turn = Math.max(-1.1, Math.min(1.1, t)); if (still) frame(last); } });
-  const drop = () => { if (dragX == null) return; dragX = null; setTimeout(() => dragged = false, 40); }; addEventListener("pointerup", drop); addEventListener("pointercancel", drop);
+  /* drag sideways to turn it, or flick it round */
+  space.addEventListener("pointerdown", e => { if (e.button || e.target === $("hold")) return; dragX = lastX = e.clientX; dragged = false; push = 0; goal = null; });
+  addEventListener("pointermove", e => { if (dragX == null) return; if (Math.abs(e.clientX - dragX) > 6) dragged = true; if (dragged) { const d = (e.clientX - lastX) / 300; yaw += d; push = push * .6 + d * 60 * .4; if (still) frame(last); } lastX = e.clientX; });
+  const drop = e => { if (dragX == null) return; dragX = null; setTimeout(() => dragged = false, 40); }; addEventListener("pointerup", drop); addEventListener("pointercancel", drop);
 
   /* idle signals wander from neuron to neuron */
   const sparks = Array.from({ length: 26 }, () => ({ i: rnd() * all.length | 0, t: rnd() })); sparks.forEach(s => s.step = all[s.i].near[0]);
@@ -157,17 +158,20 @@ if (!still) { document.documentElement.classList.add("js"); const seen = new Int
   function layout() {
     W = space.clientWidth; H = space.clientHeight; if (!W) return; const slim = W < 700; cx = W / 2; tall = slim ? 1.55 : 1; S = Math.min((W - (slim ? 14 : 60)) / 2.5, (H - 30) / 1.84 / tall); cy = H / 2 - (slim ? 4 : 2);
     D = Math.min(devicePixelRatio || 1, 2); cv.width = W * D; cv.height = H * D;
-    cells.forEach(p => { p.d = (slim ? 17 : 29) + Math.sqrt(p.many) * (slim ? 5 : 9); p.ball.style.width = p.ball.style.height = p.d + "px"; p.face.style.width = p.d * (p.face.children.length > 1 ? .82 : .61) + "px"; p.tw = p.tag.offsetWidth; p.th = p.tag.offsetHeight; });
+    cells.forEach(p => { p.d = (slim ? 19 : 31) + Math.sqrt(p.many) * (slim ? 5.5 : 9); p.ball.style.width = p.ball.style.height = p.d + "px"; p.face.style.width = p.d * (p.face.children.length > 1 ? .82 : .61) + "px"; p.tw = p.tag.offsetWidth; p.th = p.tag.offsetHeight; });
     /* keep room for the longest sentence, so the buttons below never move */
     const box = $("found").parentNode, test = box.cloneNode(true), [text, link] = test.children; test.style.cssText = `position:absolute;visibility:hidden;min-height:0;margin:0;width:${box.offsetWidth}px`; test.querySelectorAll("[id]").forEach(e => e.removeAttribute("id")); text.removeAttribute("role"); link.hidden = false; link.textContent = "See the project"; box.after(test);
-    box.style.minHeight = Math.max(...[...chips, ...cells].map(s => { text.textContent = says(s); return test.offsetHeight; })) + "px"; test.remove();
+    box.style.minHeight = Math.max(...[...chips, ...cells, null].map(s => { text.textContent = s ? says(s) : HINT; return test.offsetHeight; })) + "px"; test.remove();
     frame(last);
   }
   const line = (a, b) => { c.moveTo(a.sx, a.sy); c.lineTo(b.sx, b.sy); };
   function frame(ms) {
     const dt = Math.min(.05, Math.max(0, (ms - last) / 1000)); last = ms; speed += ((over || held ? 0 : 1) - speed) * .12; if (!still) clock += dt * speed; if (!W) return;
-    if (dragX == null) turn = Math.abs(turn) < .004 ? 0 : turn * Math.exp(-dt * 1.4); glow = Math.min(1, glow + dt * 1.6);
-    const yaw = Math.sin(clock * .26) * .3 + turn, cs = Math.cos(yaw), sn = Math.sin(yaw), dark = !isLight(), lit = !!shown, T = ms / 1000;
+    /* it lingers on each side and moves quicker through the narrow front and back views */
+    if (goal != null) { yaw += (goal - yaw) * (1 - Math.exp(-dt * 5)); if (Math.abs(goal - yaw) < .01) goal = null; }
+    else if (dragX == null && !still) { push = Math.abs(push) < .01 ? 0 : push * Math.exp(-dt * 2.2); yaw += (push + .27 * (1 - .84 * Math.cos(2 * yaw)) * speed) * dt; }
+    glow = Math.min(1, glow + dt * 1.6);
+    const cs = Math.cos(yaw), sn = Math.sin(yaw), dark = !isLight(), lit = !!shown, T = ms / 1000;
     all.forEach(p => put(p, cs, sn));
     c.setTransform(D, 0, 0, D, 0, 0); c.clearRect(0, 0, W, H); c.globalCompositeOperation = dark ? "lighter" : "source-over"; c.lineCap = "round";
     /* fibres, grouped by depth so each group is one stroke */
@@ -186,7 +190,7 @@ if (!still) { document.documentElement.classList.add("js"); const seen = new Int
     c.globalCompositeOperation = "source-over";
     /* the skills themselves */
     cells.forEach(p => {
-      p.near01 = (p.sz + 1) / 2; p.s = .82 + p.near01 * .22; p.b.style.transform = `translate(${p.sx.toFixed(1)}px,${p.sy.toFixed(1)}px)`; const k = `translate(-50%,-50%) scale(${p.s.toFixed(3)})`; p.ball.style.transform = p.face.style.transform = k;
+      p.near01 = (p.sz + 1) / 2; p.far = p.sz < -.06 && !p.on; p.s = .78 + p.near01 * .28; p.b.style.setProperty("--o", p.on ? 1 : Math.max(.2, Math.min(1, .55 + p.sz * 3)).toFixed(2)); if (p.far !== p.was) p.b.classList.toggle("far", p.was = p.far); p.b.style.transform = `translate(${p.sx.toFixed(1)}px,${p.sy.toFixed(1)}px)`; const k = `translate(-50%,-50%) scale(${p.s.toFixed(3)})`; p.ball.style.transform = p.face.style.transform = k;
       p.tag.style.transform = p.up ? `translate(-50%,calc(-100% - ${(p.d * p.s / 2 + 3).toFixed(1)}px))` : `translate(-50%,${(p.d * p.s / 2 + 4).toFixed(1)}px)`;
       const z = Math.round(p.near01 * 90) + (p.on ? 200 : 0); if (z !== p.zi) p.b.style.zIndex = p.zi = z;
     });
@@ -194,8 +198,8 @@ if (!still) { document.documentElement.classList.add("js"); const seen = new Int
     if (n++ % 6 === 0 || still) { const kept = [], hit = (a, b) => a[0] < b[2] && a[2] > b[0] && a[1] < b[3] && a[3] > b[1], ball = q => { const r = q.d * q.s / 2 - 1; return [q.sx - r, q.sy - r, q.sx + r, q.sy + r]; }, rank = p => (p.on ? 9 : 0) + p.many * .3 + p.near01 + (p.said ? .5 : 0);
       [...cells].sort((a, b) => rank(b) - rank(a)).forEach(p => {
         const at = up => { const top = up ? p.sy - p.d * p.s / 2 - 3 - p.th : p.sy + p.d * p.s / 2 + 4; return [p.sx - p.tw / 2 - 2, top, p.sx + p.tw / 2 + 2, top + p.th]; };
-        const free = box => box[0] > 0 && box[2] < W && !kept.some(k => hit(box, k)) && !cells.some(q => q !== p && hit(box, ball(q)));
-        const side = [!!p.up, !p.up].find(s => free(at(s))); if (side !== undefined) p.up = side; p.said = side !== undefined || !!p.on; if (p.said) kept.push(at(p.up)); p.b.classList.toggle("hush", !p.said);
+        const free = box => box[0] > 0 && box[2] < W && !kept.some(k => hit(box, k)) && !cells.some(q => q !== p && !q.far && hit(box, ball(q)));
+        const side = p.far ? undefined : [!!p.up, !p.up].find(s => free(at(s))); if (side !== undefined) p.up = side; p.said = side !== undefined || !!p.on; if (p.said) kept.push(at(p.up)); p.b.classList.toggle("hush", !p.said);
       }); }
   }
   new ResizeObserver(layout).observe(space); show(); document.fonts?.ready.then(layout); if (still) addEventListener("modechange", () => frame(last));
