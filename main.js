@@ -93,7 +93,7 @@ if (!still) { document.documentElement.classList.add("js"); const seen = new Int
 
   /* skills sit on both halves, each area shared between them, pushed apart until none touch */
   const HOME = [[-.84, .04], [-.14, .46], [-.24, -.24], [.66, .14], [.68, -.52]];
-  const logo = file => { const i = el("img"); i.src = `img/tech/${file}.svg`; i.alt = ""; i.draggable = false; if (["express", "threejs", "flask", "github", "ollama", "linux"].includes(file)) i.className = "ink"; return i; };
+  const logo = file => { const i = el("img"); i.src = `img/tech/${file}.svg`; i.alt = ""; i.draggable = false; if (["express", "nextjs", "threejs", "flask", "github", "ollama", "linux"].includes(file)) i.className = "ink"; return i; };
   const cells = SITE.orbits.flatMap(([area, colour, list], o) => list.map(([name, uses, files, note], i) => {
     const b = el("button", "cell"), ball = el("i"), face = el("em"), tag = el("span", "", name), many = uses.length, a = i / list.length * TAU + o;
     b.type = "button"; b.style.setProperty("--c", colour); b.setAttribute("aria-label", many ? `${name}, used in ${many} project${many > 1 ? "s" : ""}` : name); face.append(...files.split(" ").map(logo)); b.append(ball, face, tag); space.append(b);

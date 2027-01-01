@@ -14,9 +14,9 @@ const SITE = {
     ["Languages", "#d9861f", [
       ["Python", ["Quattro AI", "Varisight", "Wave Equation Simulator", "Heart Disease Prediction", "Attn-GAN", "Bangla sentiment"], "python"],
       ["JavaScript", ["Jatrify", "Quattro AI", "Nouka: Boat Simulator", "Stochastoshi", "SecureNestBD", "AuroraWeather"], "javascript"],
-      ["HTML and CSS", ["Jatrify", "Quattro AI", "Nouka: Boat Simulator", "Stochastoshi", "SecureNestBD", "AuroraWeather"], "html5 css3"],
+      ["HTML and CSS", ["Jatrify", "Sipnook", "Quattro AI", "Nouka: Boat Simulator", "Stochastoshi", "SecureNestBD", "AuroraWeather"], "html5 css3"],
       ["PHP", ["SecureNestBD"], "php"],
-      ["TypeScript", [], "typescript"],
+      ["TypeScript", ["Sipnook"], "typescript"],
     ]],
     ["AI and machine learning", "#d6589f", [
       ["Scikit-learn", ["Heart Disease Prediction", "Bangla sentiment"], "scikitlearn"],
@@ -28,7 +28,8 @@ const SITE = {
       ["OpenCV", [], "opencv"],
     ]],
     ["Web and 3D", "#2a8fe6", [
-      ["React", ["Jatrify"], "react"],
+      ["React", ["Jatrify", "Sipnook"], "react"],
+      ["Next.js", ["Sipnook"], "nextjs"],
       ["Vite", ["Jatrify", "Nouka: Boat Simulator", "AuroraWeather"], "vitejs"],
       ["FastAPI", ["Quattro AI"], "fastapi"],
       ["Three.js", ["Nouka: Boat Simulator"], "threejs"],
@@ -44,6 +45,7 @@ const SITE = {
     ["Data and databases", "#1fa463", [
       ["NumPy", ["Varisight", "Wave Equation Simulator", "Heart Disease Prediction", "Attn-GAN", "Bangla sentiment"], "numpy"],
       ["MongoDB", ["Jatrify"], "mongodb"],
+      ["PostgreSQL", ["Sipnook"], "postgresql"],
       ["pandas", ["Varisight", "Heart Disease Prediction", "Attn-GAN", "Bangla sentiment"], "pandas"],
       ["Streamlit", ["Varisight", "Wave Equation Simulator"], "streamlit"],
       ["Matplotlib", ["Varisight", "Wave Equation Simulator", "Heart Disease Prediction", "Attn-GAN", "Bangla sentiment"], "matplotlib"],
@@ -63,6 +65,7 @@ const SITE = {
 
   projects: [
     { name: "Jatrify", img: "jatrify", kind: "Full-stack · Maps · Realtime", line: "A ride-hailing platform for Dhaka. Search to the house, drag the map to set a pickup, and follow your driver live.", metrics: [["4", "connected apps"], ["2", "languages"], ["Live", "GPS tracking"]], tags: ["React", "Express", "MongoDB"], about: "An Uber-style platform where riders book and track trips live, drivers accept them by GPS, owners register vehicles and admins approve requests.", points: ["Search down to the house, or drag the map to set pickup and drop-off", "Live tracking, surge and intercity pricing, chat, calls and an SOS button", "Rider, driver, fleet-owner and admin apps in English and Bangla"], stack: "React, Express, MongoDB, Firebase Auth, WebRTC", repo: "Jatrify", demo: "https://jatrify.vercel.app", note: "" },
+    { name: "Sipnook", img: "sipnook", kind: "Full-stack · Maps · Reviews", line: "Find a café that suits how you work. It opens on a map around you and filters by Wi-Fi, outlets, noise and seating.", metrics: [["4", "café filters"], ["20", "cafés per search"], ["Live", "Google data"]], tags: ["Next.js", "PostgreSQL", "Google Maps"], about: "A café finder that opens on a full-screen Google map centred on you, with filters built from visitors' own reviews.", points: ["Detects your location on arrival, or search any area by name", "Filters by Wi-Fi, outlets, noise and seating, which Google doesn't rate", "Accounts with saved cafés and one editable review per café"], stack: "Next.js, TypeScript, PostgreSQL, Drizzle ORM, Google Maps and Places", repo: "Sipnook", demo: "https://sipnooki.vercel.app", note: "" },
     { name: "Quattro AI", img: "quattro-ai", kind: "Local LLM · RAG", line: "A private AI chatbot that runs entirely on your own computer. It reads your documents and images, writes code and builds PDF reports.", metrics: [["10", "document types"], ["4", "modes, picked for you"], ["0", "data sent to the cloud"]], tags: ["FastAPI", "Ollama", "ChromaDB"], about: "A chatbot that runs entirely on local models, so nothing you type or upload goes to the cloud.", points: ["Answers questions about your own documents and cites its sources", "Works out whether you want a chat, an image, a PDF report or code", "Reads images, writes code and streams replies as they are generated"], stack: "Python, FastAPI, Ollama, ChromaDB, ReportLab", repo: "Quattro-AI", demo: "", note: "" },
     { name: "Nouka: Boat Simulator", img: "nouka", kind: "3D game · WebGL", line: "Steer a wooden engine boat down an endless Bengal river, past villages, paddy fields, bamboo forest and open water.", metrics: [["5", "live weathers"], ["3", "camera views"], ["24h", "day and night cycle"]], tags: ["Three.js", "GLSL", "Vite"], about: "A 3D river game that runs in the browser, with a smuggling campaign or free roam.", points: ["The river is generated as you travel, so it never repeats", "Five live weathers and a full day and night cycle", "Outrun patrol boats, crocodiles and tornadoes, or just cruise"], stack: "Three.js, GLSL, JavaScript, Vite, Web Audio", repo: "Nouka-Boat-Simulator", demo: "https://nouka-boat-simulator.vercel.app", note: "" },
     { name: "Stochastoshi", img: "stochastoshi", kind: "Finance · Monte Carlo", line: "Thousands of possible futures for a crypto price, from models fitted to live data and tested against what really happened.", metrics: [["6", "price models"], ["160+", "currencies"], ["1,000", "paths per run"]], tags: ["JavaScript", "Canvas", "Web Workers"], about: "A Monte Carlo simulator that fits six models to live market data, then tests them against what prices really did.", points: ["Six models, from geometric Brownian motion to GARCH and jump diffusion", "Backtests show how often each forecast range was right", "Value at risk, expected shortfall and drawdown"], stack: "JavaScript, Canvas, Web Workers, CoinGecko API", repo: "Stochastoshi", demo: "https://stochastoshi.vercel.app", note: "" },
@@ -80,10 +83,11 @@ const SITE = {
     [["contact", "email", "hire", "reach", "available", "freelance", "linkedin", "talk"], "The best way is email: shouvikargha6529@gmail.com. He is also on LinkedIn, linked at the bottom of this page. Ask him directly about availability."],
     [["experience", "job", "work", "intern", "qa", "test", "b-trac", "company"], "Shouvik was an SQA Engineering Intern at B-Trac Solutions from February to May 2026. He wrote 77 test cases across eight app modules and built a Postman suite covering 32 API requests, with JWT automation, Newman and CI/CD."],
     [["study", "degree", "education", "university", "brac", "cgpa", "gpa", "graduate"], "He has a BSc in Computer Science from BRAC University (2020 to 2025), with a CGPA of 3.39."],
-    [["skill", "stack", "tech", "language", "framework", "know", "tools"], "Mostly Python and JavaScript. React, Node and Express on the web; PyTorch, TensorFlow and Scikit-learn for machine learning; Postman and pytest for testing."],
+    [["skill", "stack", "tech", "language", "framework", "know", "tools"], "Mostly Python and JavaScript. React, Next.js, Node and Express on the web; PyTorch, TensorFlow and Scikit-learn for machine learning; Postman and pytest for testing."],
     [["ai", "ml", "machine", "llm", "rag", "model"], "Quattro AI is a private chatbot that runs on local models and answers from your own documents. He has also trained GANs for CT scans and sentiment models for Bangla text. Right now he is going deeper into LLMs, agents and transformers."],
     [["game", "nouka", "boat", "3d"], "Nouka is a 3D boat game set on an endless Bengal river. It runs in the browser with Three.js, and you can play it from the projects section."],
-    [["project", "built", "portfolio", "app"], "Nine projects are on this page, and seven of them have live demos. They cover ride-hailing, a private AI chatbot, a 3D game, finance tools, a store and more."],
+    [["sipnook", "cafe", "caf ", "coffee"], "Sipnook is a café finder. It opens on a Google map around you and filters cafés by Wi-Fi, outlets, noise and seating, using reviews from people who have been there. You can try it from the projects section."],
+    [["project", "built", "portfolio", "app"], "Ten projects are on this page, and eight of them have live demos. They cover ride-hailing, a café finder, a private AI chatbot, a 3D game, finance tools, a store and more."],
     [["where", "live", "based", "location", "city", "from"], "He is based in Rajshahi, Bangladesh."],
     [["hobby", "hobbies", "fun", "free time", "music", "photo", "movie"], "Gaming, music, photography and movies."],
     [["who", "about", "shouvik", "hello", "hi", "hey"], "Shouvik is a full-stack developer who builds with AI and machine learning. He is a Computer Science graduate from BRAC University, based in Rajshahi, Bangladesh."],
@@ -93,6 +97,7 @@ const SITE = {
 
   /* One-line descriptions for the repository cards */
   repoNotes: {
+    "Sipnook": "A café finder on Google Maps, with filters for Wi-Fi, outlets, noise and seating.",
     "Nouka-Boat-Simulator": "A 3D boat game on an endless Bengal river, drawn in real time in the browser.",
     "Varisight": "Portfolio returns, risk, drawdowns and correlations, measured against the market.",
     "Jatrify": "Ride-hailing for Dhaka with live tracking, surge pricing, chat and SOS.",
