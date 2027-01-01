@@ -11,7 +11,7 @@ My portfolio: projects, research, skills as a neural network and live GitHub act
 | Project | What it is | Links |
 | --- | --- | --- |
 | **Jatrify** | Ride-hailing for Dhaka with live tracking | [Code](https://github.com/Skyborg141/Jatrify) · [Demo](https://jatrify.vercel.app) |
-| **Sipnook** | Café finder with Wi-Fi, outlet, noise and seating filters | [Code](https://github.com/Skyborg141/Sipnook) · [Demo](https://sipnooki.vercel.app) |
+| **Sipnook** | Café finder with Wi-Fi, outlet, noise and seating filters | [Code](https://github.com/Skyborg141/Sipnook) · [Demo](https://sipnook-app.vercel.app) |
 | **Quattro AI** | Private AI chatbot that runs on local models | [Code](https://github.com/Skyborg141/Quattro-AI) |
 | **Nouka: Boat Simulator** | 3D river game in the browser | [Code](https://github.com/Skyborg141/Nouka-Boat-Simulator) · [Demo](https://nouka-boat-simulator.vercel.app) |
 | **Stochastoshi** | Monte Carlo crypto price simulator | [Code](https://github.com/Skyborg141/Stochastoshi) · [Demo](https://stochastoshi.vercel.app) |
